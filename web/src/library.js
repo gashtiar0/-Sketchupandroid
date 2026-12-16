@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { boxSolid, cylSolid, coneSolid, sphereSolid, Solid, addPolygon, pushPull } from './model.js';
 import { makeSolidObject } from './viewer.js';
+import { createDyn } from './dynamic.js';
 
 const paint = (s, m) => { s.faces.forEach(f => f.m = m); return s; };
 const part = (s, m, name = '') => makeSolidObject(paint(s, m), name);
@@ -29,7 +30,7 @@ export const LIBRARY = [
   ] },
   { cat: 'مۆبیلیات', items: [
     { id: 'chair', name: 'کورسی', make: chair },
-    { id: 'table', name: 'مێز', make: () => table(1.6, 0.9) },
+    { id: 'table', name: 'مێزی زیرەک', make: () => createDyn('table') },
     { id: 'roundtable', name: 'مێزی خڕ', make: roundTable },
     { id: 'sofa', name: 'قەنەفە', make: sofa },
     { id: 'bed', name: 'جێگای نووستن', make: bed },
@@ -37,15 +38,16 @@ export const LIBRARY = [
     { id: 'kitchen', name: 'چێشتخانە', make: kitchen },
     { id: 'tv', name: 'تەلەفزیۆن', make: tv },
     { id: 'lamp', name: 'چرا', make: lamp },
-    { id: 'shelf', name: 'ڕەفە', make: shelf },
+    { id: 'shelf', name: 'ڕەفەی زیرەک', make: () => createDyn('shelf') },
   ] },
   { cat: 'بیناسازی', items: [
-    { id: 'door', name: 'دەرگا', make: door },
-    { id: 'window', name: 'پەنجەرە', make: windowM },
-    { id: 'stairs', name: 'پلیکانە', make: () => stairs(12, 1.0, 0.17, 0.28) },
+    { id: 'door', name: 'دەرگای زیرەک', make: () => createDyn('door') },
+    { id: 'window', name: 'پەنجەرەی زیرەک', make: () => createDyn('window') },
+    { id: 'window2', name: 'پەنجەرەی ئاسایی', make: windowM },
+    { id: 'stairs', name: 'پلیکانەی زیرەک', make: () => createDyn('stairs') },
     { id: 'column', name: 'ستوون', make: column },
     { id: 'wall', name: 'دیوار', make: () => group('دیوار', [box(4, 3, 0.2, 0, 0, 0, 'plaster')]) },
-    { id: 'fence', name: 'پەرژین', make: fence },
+    { id: 'fence', name: 'پەرژینی زیرەک', make: () => createDyn('fence') },
     { id: 'roof', name: 'سەربانی دوو لا', make: gableRoof },
     { id: 'pool', name: 'مەلەوانگە', make: pool },
   ] },

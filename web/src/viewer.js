@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Solid, triangulateFace, faceNormal, planeBasis, visibleEdges } from './model.js';
-import { getMaterial } from './materials.js';
+import { getMaterial, matById } from './materials.js';
 import { sunPosition } from './sun.js';
 
 export const V = {}; // viewer state singleton
@@ -74,7 +74,8 @@ export function initViewer(container) {
     updateOrtho(); V.dirty = true;
   };
   window.addEventListener('resize', resize); resize();
-  controls.addEventListener('change', () => { V.dirty = true; if (V.camera === ortho) syncOrtho(); });
+  const clip = () => { const d = persp.position.distanceTo(controls.target); const nn = Math.min(0.05, Math.max(0.01, d / 4000)); const ff = Math.max(5000, d * 30); if (Math.abs(persp.far - ff) > 1 || persp.near !== nn) { persp.near = d > 200 ? d / 2000 : nn; persp.far = ff; persp.updateProjectionMatrix(); ortho.far = ff; ortho.near = -ff; ortho.updateProjectionMatrix(); } };
+  controls.addEventListener('change', () => { V.dirty = true; clip(); if (V.camera === ortho) syncOrtho(); });
   const loop = () => {
     requestAnimationFrame(loop);
     if (V.anim) V.anim();
@@ -129,9 +130,9 @@ export function rebuild(obj) {
   const geom = new THREE.BufferGeometry();
   let start = 0, mi = 0;
   for (const [m, list] of byMat) {
-    let cnt = 0;
+    let cnt = 0; const tp = m ? matById(m)?.topProj : null;
     for (const { tris, n, B, fi } of list) for (const t of tris) {
-      for (const i of t) { const v = s.verts[i]; pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); uv.push(v.dot(B.u), v.dot(B.v)); }
+      for (const i of t) { const v = s.verts[i]; pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); if (tp) uv.push((v.x - tp.x0) / tp.w, 1 - (v.z - tp.z0) / tp.h); else uv.push(v.dot(B.u), v.dot(B.v)); }
       triFace.push(fi); cnt++;
     }
     geom.addGroup(start, cnt * 3, mi++); start += cnt * 3;
@@ -151,10 +152,29 @@ export function rebuild(obj) {
   const lines = new THREE.LineSegments(eg, edgeMaterial(obj));
   lines.userData.isEdges = true;
   obj.add(lines);
+  if (V.style.sketch && ep.length < 60000) obj.add(sketchLines(ep, V.style.sketch));
   applyStyleTo(obj);
   V.dirty = true;
 }
 const edgeMat = new THREE.LineBasicMaterial({ color: 0x1b1b1b });
+const sketchMats = { pencil: new THREE.LineBasicMaterial({ color: 0x3a3a3a, transparent: true, opacity: 0.8 }), marker: new THREE.LineBasicMaterial({ color: 0x1a237e, transparent: true, opacity: 0.6 }) };
+function sketchLines(ep, kind) {
+  // hand-drawn look: several jittered strokes that overshoot the corners
+  const out = []; let seed = 7; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5);
+  const passes = kind === 'marker' ? 3 : 2;
+  for (let i = 0; i < ep.length; i += 6) {
+    const a = new THREE.Vector3(ep[i], ep[i + 1], ep[i + 2]), b = new THREE.Vector3(ep[i + 3], ep[i + 4], ep[i + 5]);
+    const L = a.distanceTo(b); if (L < 1e-6) continue; const d = b.clone().sub(a).normalize(); const j = Math.min(0.03, L * 0.02);
+    for (let k = 0; k < passes; k++) {
+      const ext = L * 0.04 + 0.02;
+      const a2 = a.clone().addScaledVector(d, -ext * (0.3 + Math.abs(R()))).add(new THREE.Vector3(R() * j, R() * j, R() * j));
+      const b2 = b.clone().addScaledVector(d, ext * (0.3 + Math.abs(R()))).add(new THREE.Vector3(R() * j, R() * j, R() * j));
+      out.push(a2.x, a2.y, a2.z, b2.x, b2.y, b2.z);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  const l = new THREE.LineSegments(g, sketchMats[kind] || sketchMats.pencil); l.userData.isSketch = true; return l;
+}
 const selMat = new THREE.LineBasicMaterial({ color: 0x1e88ff });
 function edgeMaterial(obj) { return isSelected(obj) ? selMat : edgeMat; }
 function isSelected(obj) { let o = obj; while (o && o !== V.world) { if (V.selection.has(o)) return true; o = o.parent; } return false; }
@@ -169,11 +189,12 @@ const monoMat = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.Do
 export function applyStyleTo(obj) {
   const st = V.style;
   obj.children.forEach(c => {
-    if (c.userData.isEdges) c.visible = st.edges || st.mode === 'wire';
+    if (c.userData.isEdges) c.visible = (st.edges || st.mode === 'wire') && !st.sketch;
+    if (c.userData.isSketch) c.visible = !!st.sketch;
     if (c.userData.isFaces) {
       c.visible = st.mode !== 'wire';
       if (!c.userData.origMat) c.userData.origMat = c.material;
-      let m = st.mode === 'hidden' ? monoMat : c.userData.origMat;
+      let m = st.mode === 'hidden' || st.sketch ? monoMat : c.userData.origMat;
       if (st.xray) {
         const arr = Array.isArray(m) ? m : [m];
         m = arr.map(mm => { if (!xrayCache.has(mm)) { const x = mm.clone(); x.transparent = true; x.opacity = 0.45; x.depthWrite = false; xrayCache.set(mm, x); } return xrayCache.get(mm); });
@@ -186,7 +207,9 @@ export function applyStyleTo(obj) {
   edgeMat.clippingPlanes = selMat.clippingPlanes = V.section ? [V.section] : [];
 }
 export function applyStyle() {
-  V.world.traverse(o => { if (o.userData?.kind === 'solid') applyStyleTo(o); });
+  const need = [];
+  V.world.traverse(o => { if (o.userData?.kind === 'solid') { if (V.style.sketch && !o.children.some(c => c.userData.isSketch)) need.push(o); else applyStyleTo(o); } });
+  need.forEach(o => rebuild(o));
   V.sun.castShadow = V.style.shadows;
   V.ground.visible = V.style.shadows;
   V.dirty = true;
@@ -231,13 +254,14 @@ export function visibleTop(o) { // top-level selectable ancestor under world
   return o && o.parent === V.world ? o : null;
 }
 export function isVisibleObj(o) { while (o && o !== V.world) { if (!o.visible) return false; o = o.parent; } return true; }
-export function hitFaces(x, y) {
+export function hitFaces(x, y, opt = {}) {
   const r = screenRay(x, y);
   const meshes = [];
-  V.world.traverse(o => { if (o.userData?.isFaces && isVisibleObj(o)) meshes.push(o); });
+  V.world.traverse(o => { if ((o.userData?.isFaces || (opt.sculpt && o.userData?.isSculpt)) && isVisibleObj(o)) meshes.push(o); });
   const hits = r.intersectObjects(meshes, false);
   for (const h of hits) {
     if (V.section && V.section.distanceToPoint(h.point) < 0) continue;
+    if (h.object.userData.isSculpt) return { obj: h.object.parent, sculpt: true, point: h.point.clone(), normal: h.face.normal.clone().transformDirection(h.object.matrixWorld), dist: h.distance };
     const obj = h.object.parent;
     const fi = h.object.userData.triFace[h.faceIndex];
     const s = obj.userData.solid;

@@ -32,6 +32,12 @@ const P = {
   plus: 'M12 5v14M5 12h14',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0.01 0z',
   ext: 'M10 3h4v4h3a2 2 0 0 1 2 2v3h-4v4h4v3a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3z',
+  interact: 'M9 11V5a2 2 0 0 1 4 0v6M13 10a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v3a7 7 0 0 1-7 7h-2a7 7 0 0 1-6-3l-3-5a2 2 0 0 1 3.4-2L9 15',
+  position: 'M12 2a3 3 0 1 0 0.01 0zM12 8v7M9 22l3-7 3 7M7 11h10',
+  walk: 'M13 4a2 2 0 1 0 0.01 0zM10 21l2-6 3 3v4M8 12l3-4 4 1 2 3M11 8l-1 5',
+  look: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0.01 0z',
+  smoove: 'M2 18c3-8 6-10 9-6s5 2 6-1 3-3 5 1M2 21h20',
+  sculpt: 'M12 3c4 0 7 3 7 7 0 3-2 5-3 6v4H8v-4c-1-1-3-3-3-6 0-4 3-7 7-7zM9 10h.01M15 10h.01M10 14h4',
   sun: 'M12 8a4 4 0 1 0 0.01 0zM12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
 };
 export const icon = (n, size = 22) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n] || P.cube}"/></svg>`;

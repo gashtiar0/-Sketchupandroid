@@ -77,7 +77,7 @@ export function buildSheets(opt) {
   const dpi = opt.dpi || 150; const pxPerMm = dpi / 25.4;
   const W = Math.round(pw * pxPerMm), H = Math.round(ph * pxPerMm);
   const box = new THREE.Box3();
-  V.world.traverse(o => { if (o.userData?.kind === 'solid' && o.visible) box.expandByObject(o); });
+  V.world.traverse(o => { if ((o.userData?.kind === 'solid' || o.userData?.kind === 'sculpt') && o.visible) box.expandByObject(o); });
   if (box.isEmpty()) throw new Error('مۆدێلەکە بەتاڵە');
   const pages = [];
   const sc = dpi / 150;

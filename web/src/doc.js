@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { V, makeSolidObject, makeLabel, applyStyle, refreshSelectionLook } from './viewer.js';
 import { Solid } from './model.js';
 import { customMaterials } from './materials.js';
+import { serSculpt, deserSculpt } from './sculpt.js';
 
 export const DOC = {
   name: 'پڕۆژەی نوێ',
@@ -47,13 +48,15 @@ function ser(o) {
   const vis = u._wasVisible !== undefined ? u._wasVisible : o.visible;
   if (!vis) j.hid = 1;
   if (u.kind === 'solid') j.s = u.solid.toJSON();
-  else { j.c = o.children.filter(c => c.userData?.kind).map(ser); if (u.comp) j.comp = u.comp; }
+  else if (u.kind === 'sculpt') j.sc = serSculpt(o);
+  else { j.c = o.children.filter(c => c.userData?.kind).map(ser); if (u.comp) j.comp = u.comp; if (u.dyn) j.dyn = u.dyn; if (u.pivot) j.pv = 1; }
   return j;
 }
 export function deser(j) {
   let o;
   if (j.k === 'solid') o = makeSolidObject(Solid.fromJSON(j.s), j.n);
-  else { o = new THREE.Group(); o.userData = { kind: 'group', name: j.n, comp: j.comp }; (j.c || []).forEach(c => o.add(deser(c))); }
+  else if (j.k === 'sculpt') o = deserSculpt(j.sc, j.n);
+  else { o = new THREE.Group(); o.userData = { kind: 'group', name: j.n, comp: j.comp }; if (j.dyn) o.userData.dyn = JSON.parse(JSON.stringify(j.dyn)); if (j.pv) o.userData.pivot = true; (j.c || []).forEach(c => o.add(deser(c))); }
   o.userData.tag = j.t || 'بێ تاگ';
   o.matrix.fromArray(j.mx); o.matrix.decompose(o.position, o.quaternion, o.scale);
   if (j.hid) o.visible = false;
@@ -96,7 +99,7 @@ export let onChange = () => { };
 export function setOnChange(f) { onChange = f; }
 export function commit() {
   undoStack.push(JSON.stringify(serialize()));
-  if (undoStack.length > 80) undoStack.shift();
+  if (undoStack.length > 40) undoStack.shift();
   redoStack.length = 0;
   autosave();
   onChange();

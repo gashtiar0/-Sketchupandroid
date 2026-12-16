@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { V, makeSolidObject, rebuild, hitFaces, screenRay, toScreen, visibleTop, allSolids, isVisibleObj, makeLabel, refreshSelectionLook } from './viewer.js';
 import { Solid, addPolygon, pushPull, offsetFace, faceNormal, faceCenter, faceArea, planeBasis, followMe, edgeMap, visibleEdges, loopEdges } from './model.js';
+import { absorbScale, interact, isDyn } from './dynamic.js';
 import { DOC, commit, fmt, fmtArea, parseLen, normDigits, rebuildAnnotations, setSelection, serObject, deser, onChange } from './doc.js';
 
 export const UI = { hint() { }, vcb() { }, toast() { }, prompt: async () => null, refresh() { }, paintMat: 'brick', paintAll: false, sample: false, multi: false, copyMode: false };
@@ -188,7 +189,7 @@ let tc; let tcDragged = false; let tcStart = null;
 
 tools.select = {
   hint: 'دەست لێدە بۆ هەڵبژاردن. ڕاکێشان لە شوێنی بەتاڵ = هەڵبژاردنی چوارگۆشە',
-  down(c) { state = { sx: c.x, sy: c.y, hit: hitFaces(c.x, c.y) }; },
+  down(c) { state = { sx: c.x, sy: c.y, hit: hitFaces(c.x, c.y, { sculpt: true }) }; },
   drag(c) {
     if (state.hit) return;
     let box = document.getElementById('selbox');
@@ -200,12 +201,12 @@ tools.select = {
   up(c, tap) {
     const box = document.getElementById('selbox'); box.style.display = 'none';
     if (tap) {
-      const h = hitFaces(c.x, c.y);
+      const h = hitFaces(c.x, c.y, { sculpt: true });
       const top = h ? visibleTop(h.obj) : null;
       const sel = UI.multi ? new Set(V.selection) : new Set();
       if (top) { if (UI.multi && sel.has(top)) sel.delete(top); else sel.add(top); }
       setSelection([...sel]);
-      if (h) { const s = h.obj.userData.solid; V.lastFace = { obj: h.obj, fi: h.fi, area: faceArea(s, s.faces[h.fi]) }; } else V.lastFace = null;
+      if (h && !h.sculpt) { const s = h.obj.userData.solid; V.lastFace = { obj: h.obj, fi: h.fi, area: faceArea(s, s.faces[h.fi]) }; } else V.lastFace = null;
       onChange();
       return;
     }
@@ -542,7 +543,7 @@ tools.eraser = {
   hint: 'دەست لە شتێک بدە بۆ سڕینەوەی',
   up(c, tap) {
     if (!tap) return;
-    const h = hitFaces(c.x, c.y);
+    const h = hitFaces(c.x, c.y, { sculpt: true });
     let top = h ? visibleTop(h.obj) : null;
     if (!top) { const pk = snapPick(c.x, c.y, { noFace: true }); if (pk?.obj && pk.obj.userData.solid.faces.length === 0) top = visibleTop(pk.obj); }
     if (!top) return;
@@ -653,6 +654,72 @@ tools.section = {
   up() { state = {}; },
 };
 
+// ----- interact (dynamic components) -----
+tools.interact = {
+  hint: 'دەست لە دەرگا یان پەنجەرەی زیرەک بدە بۆ کردنەوە و داخستن',
+  up(c, tap) {
+    if (!tap) return; const h = hitFaces(c.x, c.y); if (!h) return;
+    let o = h.obj; while (o && o !== V.world && !isDyn(o)) o = o.parent;
+    if (!o || o === V.world || !interact(o, () => commit())) UI.toast('ئەمە کۆمپۆنێنتی زیرەک نییە');
+  },
+};
+// ----- position camera / walk / look around -----
+const EYE = () => DOC.settings.eye || 1.7;
+function camLook(pos, dir) { V.persp.position.copy(pos); V.controls.target.copy(pos).addScaledVector(dir, 0.5); V.controls.update(); V.dirty = true; }
+function floorAt(p) {
+  const rc = new THREE.Raycaster(p.clone().add(new THREE.Vector3(0, 0.5, 0)), new THREE.Vector3(0, -1, 0));
+  const meshes = []; V.world.traverse(o => { if (o.userData?.isFaces && isVisibleObj(o)) meshes.push(o); });
+  const h = rc.intersectObjects(meshes, false)[0]; return h ? h.point.y : 0;
+}
+function ensurePersp() { if (V.parallel) { V.parallel = false; import('./viewer.js').then(m => { m.setParallel(false); T.setCamera(V.camera); }); } }
+tools.position = {
+  hint: 'دەست لە شوێنێک بدە بۆ وەستان لەوێ (بەرزی چاو)',
+  vcbLabel: 'بەرزی چاو',
+  up(c, tap) {
+    if (!tap) return; const pk = snapPick(c.x, c.y, {}); if (!pk) return; ensurePersp();
+    const dir = new THREE.Vector3(); V.persp.getWorldDirection(dir); dir.y = 0; if (dir.lengthSq() < 1e-6) dir.set(0, 0, -1); dir.normalize();
+    camLook(pk.p.clone().setY(pk.p.y + EYE()), dir);
+    setTool('walk');
+  },
+  vcb(t) { const v = parseLen(t); if (!isNaN(v) && v > 0) { DOC.settings.eye = v; UI.toast('بەرزی چاو: ' + fmt(v)); } },
+};
+tools.walk = {
+  hint: 'پەنجە بەرەو سەرەوە = ڕۆیشتن، چەپ و ڕاست = سووڕانەوە',
+  vcbLabel: 'بەرزی چاو',
+  start() { ensurePersp(); },
+  down(c) { state = { x: c.x, y: c.y }; this.loop(); },
+  drag(c) { if (state.x == null) return; state.dx = (c.x - state.x); state.dy = (c.y - state.y); },
+  loop() {
+    const step = () => {
+      if (state.x == null) return;
+      const dir = V.controls.target.clone().sub(V.persp.position); dir.y = 0; if (dir.lengthSq() < 1e-9) dir.set(0, 0, -1); dir.normalize();
+      const yaw = -(state.dx || 0) * 0.00012 * 16; dir.applyAxisAngle(Y, yaw);
+      const sp = -(state.dy || 0) * 0.0009 * 16 * 0.25;
+      const pos = V.persp.position.clone().addScaledVector(dir, sp);
+      pos.y = floorAt(pos) + EYE();
+      camLook(pos, dir);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  },
+  up() { state = {}; },
+  cancel() { state = {}; },
+  vcb(t) { tools.position.vcb(t); const p = V.persp.position.clone(); p.y = floorAt(p) + EYE(); const d = V.controls.target.clone().sub(V.persp.position).setY(0).normalize(); camLook(p, d); },
+};
+tools.look = {
+  hint: 'ڕابکێشە بۆ سەیرکردنی دەوروبەر لە شوێنی خۆت',
+  start() { ensurePersp(); },
+  down(c) { state = { x: c.x, y: c.y, dir: V.controls.target.clone().sub(V.persp.position).normalize() }; },
+  drag(c) {
+    if (!state.dir) return;
+    const d = state.dir.clone(); const yaw = (c.x - state.x) * 0.005, pitch = (c.y - state.y) * 0.004;
+    d.applyAxisAngle(Y, yaw); const right = new THREE.Vector3().crossVectors(d, Y).normalize();
+    const d2 = d.clone().applyAxisAngle(right, pitch); if (Math.abs(d2.y) < 0.97) d.copy(d2);
+    camLook(V.persp.position.clone(), d);
+  },
+  up() { state = {}; },
+};
+
 // ----- orbit / pan -----
 tools.orbit = { hint: 'بە یەک پەنجە بسووڕێنە، بە دوو پەنجە زووم و جوڵاندن' };
 tools.pan = { hint: 'بە یەک پەنجە دیمەن بجوڵێنە' };
@@ -698,6 +765,7 @@ export function initTools() {
       const o0 = tcStart.objs[0];
       if (tc.mode === 'translate') { const dv = o0.position.clone().sub(tcStart.pos0); L.axisDir = dv.lengthSq() > 1e-12 ? dv.normalize() : X.clone(); }
       if (tc.mode === 'rotate') { const q = o0.quaternion.clone().multiply(tcStart.q0.clone().invert()); const ax = new THREE.Vector3(q.x, q.y, q.z); L.axisDir = ax.lengthSq() > 1e-12 ? ax.normalize() : Y.clone(); }
+      if (tc.mode === 'scale') L.objs.forEach(o => absorbScale(o));
       V.lastTransform = L; tcStart = null; commit();
     }
   });

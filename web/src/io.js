@@ -37,6 +37,11 @@ function exportScene(includeEdges = false) {
     const mats = g.userData.matIds.map(id => { const m = getMaterial(id).clone(); m.name = id ? (matById(id)?.name || id) : 'default'; m.onBeforeCompile = () => { }; return m; });
     const mesh = new THREE.Mesh(g, mats); mesh.name = o.userData.name || 'object'; root.add(mesh);
   });
+  V.world.traverse(o => {
+    if (o.userData?.kind !== 'sculpt' || !isVisibleObj(o)) return;
+    const m = o.children.find(c => c.userData.isSculpt); const g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld);
+    const mesh = new THREE.Mesh(g, m.material.clone()); mesh.name = o.userData.name || 'sculpt'; root.add(mesh);
+  });
   return root;
 }
 export async function exportAs(fmt) {

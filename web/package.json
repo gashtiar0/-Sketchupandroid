@@ -8,6 +8,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "delaunator": "^5.1.0",
     "esbuild": "^0.28.2",
     "jspdf": "^4.2.1",
     "polygon-clipping": "^0.15.7",

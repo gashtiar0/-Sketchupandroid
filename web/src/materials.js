@@ -121,7 +121,10 @@ export function getMaterial(id) {
     polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
   });
   if (d.opacity < 1) m.depthWrite = false;
-  if (d.tex) {
+  if (d.img) {
+    const t = new THREE.TextureLoader().load(d.img, () => { m.needsUpdate = true; window.SKAPP && (window.SKAPP.V.dirty = true); });
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; m.color.set(0xffffff);
+  } else if (d.tex) {
     const t = new THREE.CanvasTexture(makeCanvas(d.tex, d.color));
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     t.repeat.set(1 / (d.size || 1), 1 / (d.size || 1));
@@ -133,6 +136,7 @@ export function getMaterial(id) {
 }
 export function invalidateMaterial(id) { const m = cache.get(id); if (m) { m.dispose(); cache.delete(id); } }
 export function swatchStyle(d) {
+  if (d.img) return `background-image:url(${d.img});background-size:cover`;
   if (d.tex) { try { return `background-image:url(${makeCanvas(d.tex, d.color).toDataURL()});background-size:cover`; } catch (e) { } }
   return `background:${d.color};opacity:${Math.max(0.4, d.opacity ?? 1)}`;
 }
