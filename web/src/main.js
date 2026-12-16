@@ -12,7 +12,7 @@ import { buildSheets, sheetsToPDF } from './layout.js';
 import { commands, listExtensions, setEnabled, installExtension, removeExtension, loadAll } from './extensions.js';
 import { solidToGeometry, geometryToSolid, mirrorSolid, solidBounds, faceArea } from './model.js';
 import { icon } from './icons.js';
-import { TEMPLATES } from './templates.js';
+import { TEMPLATES, TEMPLATE_CATS } from './templates.js';
 import { SC, sculptTool, startShape, solidToSculpt, subdivideObject, setSculptColor } from './sculpt.js';
 import { DYN, isDyn, regen, interact } from './dynamic.js';
 import { inspectSolid, repairSolid, solidVolume, buildReport, terrainGrid, terrainFromContours, smooveTool, SB, geoTerrain, setMatchPhoto } from './features.js';
@@ -30,7 +30,7 @@ initViewer($('#view'));
 initTools();
 getTools().sculpt = sculptTool; sculptTool.onCommit = () => commit(); getTools().smoove = smooveTool;
 setOnChange(() => { refreshSelectionBar(); if (sheetOpen === 'info') renderSheet(); });
-UI.hint = t => { $('#hint').textContent = t; };
+UI.hint = t => { const e = $('#hint'); e.textContent = t; e.classList.toggle('show', !!t); clearTimeout(UI._ht); if (t) UI._ht = setTimeout(() => e.classList.remove('show'), 6000); };
 UI.vcb = (label, val) => { $('#vcbLabel').textContent = label || 'پێوانە'; if (document.activeElement !== $('#vcbIn')) $('#vcbIn').value = val || ''; };
 let toastT;
 UI.toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 2600); };
@@ -85,6 +85,14 @@ function enterSculpt(target) {
     if (ex) V.sculptTarget = ex; else { const o = startShape('sphere'); placeModel(o, true); V.sculptTarget = o; }
   }
   setSelection([]); curCat = 'extra'; setTool('sculpt');
+  focusOn(V.sculptTarget);
+}
+function focusOn(o) {
+  if (!o) return; const b = new THREE.Box3().setFromObject(o); if (b.isEmpty()) return;
+  const c = b.getCenter(new THREE.Vector3()); const r = Math.max(0.3, b.getSize(new THREE.Vector3()).length() / 2);
+  const dir = V.persp.position.clone().sub(V.controls.target).normalize();
+  const dist = r / Math.sin(THREE.MathUtils.degToRad(V.persp.fov / 2)) * (V.persp.aspect < 1 ? 1 / V.persp.aspect : 1) * 1.15;
+  tweenCam(c.clone().addScaledVector(dir, dist), c);
 }
 function refreshToolbar() {
   const c = CATS.find(c => c.tools.includes(T.name)); if (c && !CATS.find(x => x.id === curCat).tools.includes(T.name)) curCat = c.id;
@@ -93,7 +101,7 @@ function refreshToolbar() {
 }
 
 // ---------- top bar ----------
-$('#btnMenu').innerHTML = icon('menu'); $('#btnUndo').innerHTML = icon('undo'); $('#btnRedo').innerHTML = icon('redo'); $('#btnViews').innerHTML = icon('cube');
+$('#btnMenu').innerHTML = icon('menu'); $('#btnUndo').innerHTML = icon('undo'); $('#btnRedo').innerHTML = icon('redo');
 $('#btnLib').innerHTML = icon('library'); $('#btnMat').innerHTML = icon('materials'); $('#btnHome').innerHTML = icon('home');
 $('#btnMenu').onclick = () => toggleDrawer();
 $('#btnUndo').onclick = () => { if (!undo()) UI.toast('هیچ نییە بۆ گەڕانەوە'); };
@@ -102,6 +110,8 @@ $('#btnLib').onclick = () => openSheet(sheetOpen === 'library' ? null : 'library
 $('#btnMat').onclick = () => { setTool('paint'); openSheet('materials'); };
 $('#btnHome').onclick = () => showHome(true);
 $('#btnViews').onclick = () => $('#viewsMenu').classList.toggle('show');
+[['zoomext', 'هەموو مۆدێل', () => zoomExtents()], ['cube', 'ئایزۆمێتریک', () => setView('iso')], ['vtop', 'سەرەوە', () => setView('top')], ['vfront', 'پێشەوە', () => setView('front')]].forEach(([ic, t, fn]) => $('#viewctl').append(h('button', { title: t, html: icon(ic, 20), onclick: fn })));
+$('#btnViews').innerHTML = icon('persp', 20);
 const VIEWS = [['iso', 'ئایزۆمێتریک', 'cube'], ['top', 'سەرەوە', 'vtop'], ['front', 'پێشەوە', 'vfront'], ['right', 'لای ڕاست', 'vright'], ['left', 'لای چەپ', 'vleft'], ['back', 'دواوە', 'vfront'], ['bottom', 'خوارەوە', 'vtop']];
 VIEWS.forEach(([k, n, ic]) => $('#viewsMenu').append(h('button', { onclick: () => { setView(k); $('#viewsMenu').classList.remove('show'); } }, h('span', { html: icon(ic, 18) }), n)));
 $('#viewsMenu').append(h('button', { onclick: () => { V.parallel = !V.parallel; setParallel(V.parallel); T.setCamera(V.camera); $('#viewsMenu').classList.remove('show'); UI.toast(V.parallel ? 'دیمەنی هاوتەریب' : 'دیمەنی پێرسپێکتیڤ'); } }, h('span', { html: icon('persp', 18) }), 'پێرسپێکتیڤ / هاوتەریب'));
@@ -137,8 +147,10 @@ function showHome(v) {
   H.append(h('div', { class: 'hwrap' },
     h('div', { class: 'hhead' }, h('div', { class: 'logo' }, h('span', { html: icon('cube', 40) }), h('div', {}, h('b', {}, 'Skechup'), h('small', {}, 'دیزاینی سێ ڕەهەندی بە کوردی'))),
       V.world.children.some(c => c.userData?.kind) ? h('button', { class: 'btn pri', onclick: () => showHome(false) }, 'بەردەوامبوون لە پڕۆژە ←') : null),
-    h('h3', {}, 'پڕۆژەی نوێ — نموونە ئامادەکراوەکان'),
-    h('div', { class: 'tgrid' }, TEMPLATES.map(t => h('button', { class: 'tcard', onclick: () => loadTemplate(t.id) },
+    h('button', { class: 'newcard', onclick: () => loadTemplate('empty') }, h('span', { html: icon('plus', 30) }), h('div', {}, h('b', {}, 'پڕۆژەی بەتاڵ'), h('small', {}, 'دەست پێبکە لە سفرەوە'))),
+    h('h3', {}, 'نموونە ئامادەکراوەکان'),
+    h('div', { class: 'ctabs dark' }, TEMPLATE_CATS.map(([k, n, ic]) => h('button', { class: k === (UI.tplCat || 'room') ? 'on' : '', onclick: () => { UI.tplCat = k; showHome(true); } }, h('span', { html: icon(ic, 18) }), n))),
+    h('div', { class: 'tgrid' }, TEMPLATES.filter(t => t.cat === (UI.tplCat || 'room')).map(t => h('button', { class: 'tcard', onclick: () => loadTemplate(t.id) },
       h('div', { class: 'thumb', style: `background-image:url(thumbs/${t.id}.jpg)` }), h('b', {}, t.name), h('small', {}, t.desc)))),
     h('h3', {}, 'پڕۆژەکانم'),
     saves.length ? h('div', { class: 'list' }, saves.map(sv => h('button', { class: 'item', onclick: () => { openNamed(sv.key); showHome(false); } }, h('span', { html: icon('file', 20) }), h('span', { class: 'grow' }, sv.name), h('small', {}, new Date(sv.t).toLocaleDateString('en-GB'))))) : h('p', { class: 'muted' }, 'هێشتا هیچ پڕۆژەیەکت پاشەکەوت نەکردووە — لە لیستی ☰ «فایل» پاشەکەوتی بکە'),
@@ -349,7 +361,7 @@ function renderSheet() {
   PANELS[sheetOpen]?.(body);
   if (same) body.scrollTop = sc;
 }
-const sec = (title, ...kids) => h('div', { class: 'sec' }, title ? h('h4', {}, title) : null, ...kids);
+const sec = (title, ...kids) => h('div', { class: 'sec' }, title ? h('h4', {}, h('i'), title) : null, ...kids);
 const btn = (label, fn, cls = '') => h('button', { class: 'btn ' + cls, onclick: fn }, label);
 const field = (label, input) => h('label', { class: 'field' }, h('span', {}, label), input);
 
@@ -388,12 +400,23 @@ const PANELS = {
     }, 'pri')));
   },
   library(b) {
-    const LI = { cube: 'cube', cyl: 'cyl', cone: 'cone', sphere: 'circle', pyramid: 'cone', chair: 'chair', table: 'table', roundtable: 'table', sofa: 'sofa', bed: 'bed', wardrobe: 'wardrobe', kitchen: 'wardrobe', tv: 'tv', lamp: 'lamp', shelf: 'shelf', door: 'door', window: 'window', window2: 'window', stairs: 'stairs', column: 'cyl', wall: 'rect', fence: 'fence', roof: 'home', pool: 'pool', tree: 'tree', pine: 'pine', bush: 'tree', bench: 'sofa', car: 'car', person: 'position', streetlight: 'lamp' };
-    b.append(h('p', { class: 'muted' }, 'ئەوانەی بە ڕەنگی پرتەقاڵین زیرەکن: قەبارەیان دەگۆڕدرێت و دەکرێنەوە'));
-    LIBRARY.forEach(cat => b.append(sec(cat.cat, h('div', { class: 'libgrid' }, cat.items.map(it => h('button', { class: 'libitem' + (it.name.includes('زیرەک') ? ' dyn' : ''), onclick: () => placeModel(it.make()) }, h('span', { class: 'li', html: icon(LI[it.id] || 'cube', 30) }), it.name.replace(' زیرەک', '')))))));
-    const comps = Object.keys(DOC.components);
-    b.append(sec('کۆمپۆنێنتەکانی ناو مۆدێل', comps.length ? h('div', { class: 'grid3' }, comps.map(n => btn(n, () => placeModel(deser(DOC.components[n]))))) : h('p', { class: 'muted' }, 'شتێک هەڵبژێرە و «کۆمپۆنێنت» دابگرە بۆ پاشەکەوتکردنی لێرە')));
-    b.append(sec('مۆدێلی دەرەکی', h('p', { class: 'muted' }, 'مۆدێلی OBJ یان GLB لە ئینتەرنێت دابەزێنە و لێرەوە هاوردەی بکە'), btn('هاوردەکردنی مۆدێل', async () => { const f = await pickFile('.obj,.glb,.gltf,.stl,.dxf'); if (f) doImport(f); })));
+    const LI = { cube: 'cube', cyl: 'cyl', cone: 'cone', sphere: 'circle', pyramid: 'cone', chair: 'chair', table: 'table', roundtable: 'table', sofa: 'sofa', bed: 'bed', wardrobe: 'wardrobe', kitchen: 'wardrobe', tv: 'tv', lamp: 'lamp', shelf: 'shelf', door: 'door', window: 'window', window2: 'window', stairs: 'stairs', column: 'cyl', wall: 'rect', fence: 'fence', roof: 'home', pool: 'pool', tree: 'tree', pine: 'pine', palm: 'tree', smalltree: 'tree', bush: 'tree', rock: 'rock', bigrock: 'rock', stones: 'rock', path: 'rock', pot: 'tree', bench: 'sofa', car: 'car', person: 'position', streetlight: 'lamp', s_head: 'sculpt', s_sphere: 'circle', s_box: 'cube', s_cyl: 'cyl', s_plane: 'rect' };
+    const cats = [...LIBRARY.map(c => [c.cat, c.icon]), ['ناو مۆدێل', 'component']];
+    if (!cats.some(c => c[0] === UI.libCat)) UI.libCat = cats[0][0];
+    b.append(h('div', { class: 'ctabs' }, cats.map(([n, ic]) => h('button', { class: n === UI.libCat ? 'on' : '', onclick: () => { UI.libCat = n; renderSheet(); } }, h('span', { html: icon(ic, 18) }), n))));
+    const cat = LIBRARY.find(c => c.cat === UI.libCat);
+    if (cat) {
+      if (cat.sculpt) b.append(h('p', { class: 'muted' }, 'شێوەیەک هەڵبژێرە و دەست بکە بە پەیکەرتاشی'));
+      else if (cat.items.some(it => it.name.includes('زیرەک'))) b.append(h('p', { class: 'muted' }, 'ئەوانەی بە پرتەقاڵی دیارن زیرەکن: قەبارەیان دەگۆڕدرێت و دەکرێنەوە'));
+      b.append(h('div', { class: 'libgrid' }, cat.items.map(it => h('button', {
+        class: 'libitem' + (it.name.includes('زیرەک') || it.sculpt ? ' dyn' : ''),
+        onclick: () => { if (it.sculpt) { const o = startShape(it.sculpt); placeModel(o, true); enterSculpt(o); openSheet(null); } else placeModel(it.make()); },
+      }, h('span', { class: 'li', html: icon(LI[it.id] || 'cube', 30) }), it.name.replace(' زیرەک', '')))));
+    } else {
+      const comps = Object.keys(DOC.components);
+      b.append(sec('کۆمپۆنێنتەکانی ناو مۆدێل', comps.length ? h('div', { class: 'libgrid' }, comps.map(n => h('button', { class: 'libitem', onclick: () => placeModel(deser(DOC.components[n])) }, h('span', { class: 'li', html: icon('component', 30) }), n))) : h('p', { class: 'muted' }, 'شتێک هەڵبژێرە و «کۆمپۆنێنت» دابگرە بۆ پاشەکەوتکردنی لێرە')));
+      b.append(sec('مۆدێلی دەرەکی', h('p', { class: 'muted' }, 'مۆدێلی OBJ یان GLB لە ئینتەرنێت دابەزێنە و لێرەوە هاوردەی بکە'), btn('هاوردەکردنی مۆدێل', async () => { const f = await pickFile('.obj,.glb,.gltf,.stl,.dxf'); if (f) doImport(f); })));
+    }
   },
   tags(b) {
     const list = h('div', { class: 'list' });
@@ -604,8 +627,9 @@ async function doExport(k) { try { const n = await exportAs(k); UI.toast('پاش
 
 function placeModel(obj, keepTool) {
   const t = V.controls.target.clone(); t.y = 0;
+  { const rc = new THREE.Raycaster(new THREE.Vector3(t.x, 1e4, t.z), new THREE.Vector3(0, -1, 0)); const ms = []; V.world.traverse(o => { if (o.userData?.isFaces && o.visible) ms.push(o); }); const hh = rc.intersectObjects(ms, false)[0]; if (hh) t.y = hh.point.y; }
   const b = new THREE.Box3().setFromObject(obj); const c = b.getCenter(new THREE.Vector3());
-  obj.position.add(new THREE.Vector3(t.x - c.x, -b.min.y, t.z - c.z)); obj.updateMatrix();
+  obj.position.add(new THREE.Vector3(t.x - c.x, t.y - b.min.y, t.z - c.z)); obj.updateMatrix();
   obj.traverse(o => { if (o.userData?.kind) o.userData.tag = V.currentTag; });
   V.world.add(obj); commit(); openSheet(null);
   if (!keepTool) { setSelection([obj]); setTool('move'); }

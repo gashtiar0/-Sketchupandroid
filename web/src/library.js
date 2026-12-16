@@ -1,6 +1,6 @@
 // Built-in offline model library (procedural, editable)
 import * as THREE from 'three';
-import { boxSolid, cylSolid, coneSolid, sphereSolid, Solid, addPolygon, pushPull } from './model.js';
+import { boxSolid, cylSolid, coneSolid, sphereSolid, Solid, addPolygon, pushPull, geometryToSolid } from './model.js';
 import { makeSolidObject } from './viewer.js';
 import { createDyn } from './dynamic.js';
 
@@ -21,46 +21,89 @@ function extrudeProfile(pts2, depth, m, plane = 'xy') {
 }
 
 export const LIBRARY = [
-  { cat: 'سەرەتایی', items: [
+  { cat: 'خانوو و بیناسازی', icon: 'home', items: [
+    { id: 'door', name: 'دەرگای زیرەک', make: () => createDyn('door') },
+    { id: 'window', name: 'پەنجەرەی زیرەک', make: () => createDyn('window') },
+    { id: 'window2', name: 'پەنجەرەی ئاسایی', make: windowM },
+    { id: 'stairs', name: 'پلیکانەی زیرەک', make: () => createDyn('stairs') },
+    { id: 'wall', name: 'دیوار', make: () => group('دیوار', [box(4, 3, 0.2, 0, 0, 0, 'plaster')]) },
+    { id: 'column', name: 'ستوون', make: column },
+    { id: 'roof', name: 'سەربانی دوو لا', make: gableRoof },
+    { id: 'fence', name: 'پەرژینی زیرەک', make: () => createDyn('fence') },
+    { id: 'pool', name: 'مەلەوانگە', make: pool },
+  ] },
+  { cat: 'مۆبیلیات', icon: 'sofa', items: [
+    { id: 'sofa', name: 'قەنەفە', make: sofa },
+    { id: 'chair', name: 'کورسی', make: chair },
+    { id: 'table', name: 'مێزی زیرەک', make: () => createDyn('table') },
+    { id: 'roundtable', name: 'مێزی خڕ', make: roundTable },
+    { id: 'bed', name: 'جێگای نووستن', make: bed },
+    { id: 'wardrobe', name: 'دۆڵاب', make: wardrobe },
+    { id: 'kitchen', name: 'چێشتخانە', make: kitchen },
+    { id: 'shelf', name: 'ڕەفەی زیرەک', make: () => createDyn('shelf') },
+    { id: 'tv', name: 'تەلەفزیۆن', make: tv },
+    { id: 'lamp', name: 'چرا', make: lamp },
+    { id: 'pot', name: 'گوڵدان', make: flowerPot },
+  ] },
+  { cat: 'دار و بەرد', icon: 'tree', items: [
+    { id: 'tree', name: 'درەخت', make: tree },
+    { id: 'pine', name: 'سنەوبەر', make: pine },
+    { id: 'palm', name: 'دارخورما', make: palm },
+    { id: 'smalltree', name: 'داری بچووک', make: smallTree },
+    { id: 'bush', name: 'دەوەن', make: () => group('دەوەن', [part(sphereSolid(0.5, 10, 0, 0.45, 0), 'leaf')]) },
+    { id: 'rock', name: 'بەرد', make: () => group('بەرد', [part(rockSolid(0.6, 3), 'stone')]) },
+    { id: 'bigrock', name: 'بەردی گەورە', make: () => group('بەردی گەورە', [part(rockSolid(1.6, 11), 'stone')]) },
+    { id: 'stones', name: 'کۆمەڵە بەرد', make: stones },
+    { id: 'path', name: 'ڕێگای بەرد', make: stonePath },
+  ] },
+  { cat: 'پەیکەر', icon: 'sculpt', sculpt: true, items: [
+    { id: 's_head', name: 'سەر', sculpt: 'head' },
+    { id: 's_sphere', name: 'گۆ', sculpt: 'sphere' },
+    { id: 's_box', name: 'سندوق', sculpt: 'box' },
+    { id: 's_cyl', name: 'لوولە', sculpt: 'cyl' },
+    { id: 's_plane', name: 'ڕووتەخت', sculpt: 'plane' },
+  ] },
+  { cat: 'خەڵک و ئۆتۆمبێل', icon: 'car', items: [
+    { id: 'person', name: 'مرۆڤ', make: person },
+    { id: 'car', name: 'ئۆتۆمبێل', make: car },
+    { id: 'bench', name: 'کورسی پارک', make: bench },
+    { id: 'streetlight', name: 'گڵۆپی شەقام', make: streetLight },
+  ] },
+  { cat: 'شێوە سەرەتاییەکان', icon: 'cube', items: [
     { id: 'cube', name: 'شەشپاڵوو', make: () => group('شەشپاڵوو', [box(1, 1, 1, -0.5, 0, -0.5, null)]) },
     { id: 'cyl', name: 'لوولە', make: () => group('لوولە', [part(cylSolid(0.5, 1, 24), null)]) },
     { id: 'cone', name: 'قوچەک', make: () => group('قوچەک', [part(coneSolid(0.5, 1, 24), null)]) },
     { id: 'sphere', name: 'گۆ', make: () => group('گۆ', [part(sphereSolid(0.5, 12, 0, 0.5, 0), null)]) },
     { id: 'pyramid', name: 'هەرەم', make: () => group('هەرەم', [part(coneSolid(0.7, 1, 4), null)]) },
   ] },
-  { cat: 'مۆبیلیات', items: [
-    { id: 'chair', name: 'کورسی', make: chair },
-    { id: 'table', name: 'مێزی زیرەک', make: () => createDyn('table') },
-    { id: 'roundtable', name: 'مێزی خڕ', make: roundTable },
-    { id: 'sofa', name: 'قەنەفە', make: sofa },
-    { id: 'bed', name: 'جێگای نووستن', make: bed },
-    { id: 'wardrobe', name: 'دۆڵاب', make: wardrobe },
-    { id: 'kitchen', name: 'چێشتخانە', make: kitchen },
-    { id: 'tv', name: 'تەلەفزیۆن', make: tv },
-    { id: 'lamp', name: 'چرا', make: lamp },
-    { id: 'shelf', name: 'ڕەفەی زیرەک', make: () => createDyn('shelf') },
-  ] },
-  { cat: 'بیناسازی', items: [
-    { id: 'door', name: 'دەرگای زیرەک', make: () => createDyn('door') },
-    { id: 'window', name: 'پەنجەرەی زیرەک', make: () => createDyn('window') },
-    { id: 'window2', name: 'پەنجەرەی ئاسایی', make: windowM },
-    { id: 'stairs', name: 'پلیکانەی زیرەک', make: () => createDyn('stairs') },
-    { id: 'column', name: 'ستوون', make: column },
-    { id: 'wall', name: 'دیوار', make: () => group('دیوار', [box(4, 3, 0.2, 0, 0, 0, 'plaster')]) },
-    { id: 'fence', name: 'پەرژینی زیرەک', make: () => createDyn('fence') },
-    { id: 'roof', name: 'سەربانی دوو لا', make: gableRoof },
-    { id: 'pool', name: 'مەلەوانگە', make: pool },
-  ] },
-  { cat: 'سروشت و دەرەوە', items: [
-    { id: 'tree', name: 'درەخت', make: tree },
-    { id: 'pine', name: 'سنەوبەر', make: pine },
-    { id: 'bush', name: 'دەوەن', make: () => group('دەوەن', [part(sphereSolid(0.5, 10, 0, 0.45, 0), 'leaf')]) },
-    { id: 'bench', name: 'کورسی پارک', make: bench },
-    { id: 'car', name: 'ئۆتۆمبێل', make: car },
-    { id: 'person', name: 'مرۆڤ', make: person },
-    { id: 'streetlight', name: 'گڵۆپی شەقام', make: streetLight },
-  ] },
 ];
+
+function rnd(seed) { let s = seed * 9301 + 49297; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
+export function rockSolid(r, seed = 1, x = 0, z = 0) {
+  const R = rnd(seed); const g = new THREE.IcosahedronGeometry(r, 1); const p = g.attributes.position; const v = new THREE.Vector3();
+  const cache = new Map();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i); const k = v.toArray().map(n => n.toFixed(4)).join();
+    if (!cache.has(k)) cache.set(k, 0.7 + R() * 0.5);
+    const f = cache.get(k); v.multiplyScalar(f); v.y = v.y < 0 ? v.y * 0.25 : v.y * 0.7; v.x *= 1.15;
+    p.setXYZ(i, v.x + x, v.y + r * 0.2, v.z + z);
+  }
+  return sphereFromGeo(g);
+}
+function sphereFromGeo(g) { return geometryToSolid(g, null, false, false); }
+function palm() {
+  const k = [];
+  for (let i = 0; i < 6; i++) { const c = part(cylSolid(0.16 - i * 0.012, 0.75, 8, i * 0.06, i * 0.72, 0), 'darkwood'); k.push(c); }
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2; const l = part(boxSolid(1.8, 0.04, 0.45, 0, 0, -0.22), 'leaf');
+    l.position.set(0.36, 4.3, 0); l.rotation.set(0, a, -0.35); l.updateMatrix(); k.push(l);
+  }
+  return group('دارخورما', k);
+}
+function smallTree() { return group('داری بچووک', [part(cylSolid(0.07, 1.0, 8), 'darkwood'), part(sphereSolid(0.6, 10, 0, 1.5, 0), 'leaf')]); }
+function flowerPot() { return group('گوڵدان', [part(cylSolid(0.18, 0.35, 16), 'orange'), part(sphereSolid(0.28, 8, 0, 0.55, 0), 'leaf'), part(sphereSolid(0.08, 6, 0.1, 0.78, 0.05), 'pink'), part(sphereSolid(0.07, 6, -0.12, 0.72, -0.05), 'red')]); }
+function stones() { const k = []; [[0, 0, 0.35, 2], [0.6, 0.2, 0.25, 5], [-0.4, 0.5, 0.2, 7], [0.2, -0.5, 0.3, 9], [-0.6, -0.3, 0.18, 13]].forEach(([x, z, r, sd]) => k.push(part(rockSolid(r, sd, x, z), 'stone'))); return group('کۆمەڵە بەرد', k); }
+function stonePath() { const k = []; for (let i = 0; i < 8; i++) { const s = cylSolid(0.28, 0.05, 10, (i % 2) * 0.25, 0, i * 0.7); k.push(part(s, 'stone')); } return group('ڕێگای بەرد', k); }
 
 function chair() {
   const p = [];
