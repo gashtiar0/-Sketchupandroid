@@ -10,7 +10,8 @@ import { terrainGrid } from './features.js';
 import { offsetFace } from './model.js';
 
 const paint = (s, m) => { s.faces.forEach(f => f.m = m); return s; };
-const lib = id => { for (const c of LIBRARY) for (const it of c.items) if (it.id === id) return it.make(); return null; };
+const ALIAS = { tv: 'tvunit', lamp: 'floorlamp', kitchen: 'counter', roundtable: 'coffeetable' };
+const lib = id0 => { const id = ALIAS[id0] || id0; for (const c of LIBRARY) for (const it of c.items) if (it.id === id) return it.make(); return null; };
 function put(o, x, z, rotY = 0, y = 0) { o.position.set(x, y, z); o.rotation.y = rotY; o.updateMatrix(); V.world.add(o); return o; }
 function grp(name, kids) { const g = new THREE.Group(); g.userData = { kind: 'group', name, tag: V.currentTag }; kids.forEach(k => g.add(k)); V.world.add(g); return g; }
 

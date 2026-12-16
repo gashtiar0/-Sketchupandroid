@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { boxSolid, Solid, addPolygon, pushPull } from './model.js';
 import { V, makeSolidObject } from './viewer.js';
+import { counterRun, wallCabinets, wardrobeBody, shopCounter, deskBody } from './furniture.js';
 
 const paint = (s, m) => { s.faces.forEach(f => f.m = m); return s; };
 const box = (w, h, d, x, y, z, m) => makeSolidObject(paint(boxSolid(w, h, d, x, y, z), m));
@@ -68,6 +69,13 @@ export const DYN = {
   },
 };
 
+Object.assign(DYN, {
+  counter: { name: 'کەوەنتەری چێشتخانە', p: { w: 2.4, h: 0.9, d: 0.6 }, axes: { x: 'w', y: 'h', z: 'd' }, labels: { w: 'درێژی', h: 'بەرزی', d: 'قووڵی' }, build: p => counterRun(p), info: p => 'ژمارەی دەرگا: ' + Math.max(1, Math.round(p.w / 0.6)) },
+  wallcab: { name: 'کەوەنتەری دیوار', p: { w: 2.4, h: 0.7, d: 0.35, y: 1.45 }, axes: { x: 'w', z: 'd' }, labels: { w: 'درێژی', h: 'بەرزی', y: 'بەرزی لە زەوی' }, build: p => wallCabinets(p), info: p => 'ژمارەی دەرگا: ' + Math.max(1, Math.round(p.w / 0.6)) },
+  wardrobe: { name: 'کەنتۆر', p: { w: 1.5, h: 2.2, d: 0.6 }, axes: { x: 'w', y: 'h', z: 'd' }, labels: { w: 'پانی', h: 'بەرزی', d: 'قووڵی' }, build: p => wardrobeBody(p), info: p => 'ژمارەی دەرگا: ' + Math.max(1, Math.round(p.w / 0.5)) },
+  shopcounter: { name: 'کەوەنتەری دوکان', p: { w: 2.0, h: 1.0, d: 0.6 }, axes: { x: 'w', y: 'h', z: 'd' }, labels: { w: 'درێژی', h: 'بەرزی', d: 'قووڵی' }, build: p => shopCounter(p) },
+  desk: { name: 'مێزی نووسین', p: { w: 1.4, d: 0.7, h: 0.75 }, axes: { x: 'w', y: 'h', z: 'd' }, labels: { w: 'درێژی', d: 'پانی', h: 'بەرزی' }, build: p => deskBody(p) },
+});
 export function createDyn(type) {
   const d = DYN[type]; const g = new THREE.Group();
   g.userData = { kind: 'group', name: d.name, comp: d.name, tag: V.currentTag, dyn: { type, p: { ...d.p } } };
@@ -76,7 +84,7 @@ export function createDyn(type) {
 export function regen(g) {
   const d = DYN[g.userData.dyn.type]; if (!d) return;
   g.children.slice().forEach(c => { g.remove(c); c.traverse(x => x.geometry?.dispose()); });
-  d.build(g.userData.dyn.p).forEach(c => g.add(c));
+  d.build(g.userData.dyn.p).flat(3).forEach(c => g.add(c));
   V.dirty = true;
 }
 export const isDyn = o => !!(o?.userData?.dyn && DYN[o.userData.dyn.type]);

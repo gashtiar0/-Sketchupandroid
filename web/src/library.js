@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { boxSolid, cylSolid, coneSolid, sphereSolid, Solid, addPolygon, pushPull, geometryToSolid } from './model.js';
 import { makeSolidObject } from './viewer.js';
 import { createDyn } from './dynamic.js';
+import { FURNITURE_CATS } from './furniture.js';
 
 const paint = (s, m) => { s.faces.forEach(f => f.m = m); return s; };
 const part = (s, m, name = '') => makeSolidObject(paint(s, m), name);
@@ -32,19 +33,7 @@ export const LIBRARY = [
     { id: 'fence', name: 'پەرژینی زیرەک', make: () => createDyn('fence') },
     { id: 'pool', name: 'مەلەوانگە', make: pool },
   ] },
-  { cat: 'مۆبیلیات', icon: 'sofa', items: [
-    { id: 'sofa', name: 'قەنەفە', make: sofa },
-    { id: 'chair', name: 'کورسی', make: chair },
-    { id: 'table', name: 'مێزی زیرەک', make: () => createDyn('table') },
-    { id: 'roundtable', name: 'مێزی خڕ', make: roundTable },
-    { id: 'bed', name: 'جێگای نووستن', make: bed },
-    { id: 'wardrobe', name: 'دۆڵاب', make: wardrobe },
-    { id: 'kitchen', name: 'چێشتخانە', make: kitchen },
-    { id: 'shelf', name: 'ڕەفەی زیرەک', make: () => createDyn('shelf') },
-    { id: 'tv', name: 'تەلەفزیۆن', make: tv },
-    { id: 'lamp', name: 'چرا', make: lamp },
-    { id: 'pot', name: 'گوڵدان', make: flowerPot },
-  ] },
+  ...FURNITURE_CATS.map(c => ({ ...c, items: c.items.map(it => it.dyn ? { ...it, make: () => createDyn(it.dyn) } : it) })),
   { cat: 'دار و بەرد', icon: 'tree', items: [
     { id: 'tree', name: 'درەخت', make: tree },
     { id: 'pine', name: 'سنەوبەر', make: pine },

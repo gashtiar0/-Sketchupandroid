@@ -400,7 +400,7 @@ const PANELS = {
     }, 'pri')));
   },
   library(b) {
-    const LI = { cube: 'cube', cyl: 'cyl', cone: 'cone', sphere: 'circle', pyramid: 'cone', chair: 'chair', table: 'table', roundtable: 'table', sofa: 'sofa', bed: 'bed', wardrobe: 'wardrobe', kitchen: 'wardrobe', tv: 'tv', lamp: 'lamp', shelf: 'shelf', door: 'door', window: 'window', window2: 'window', stairs: 'stairs', column: 'cyl', wall: 'rect', fence: 'fence', roof: 'home', pool: 'pool', tree: 'tree', pine: 'pine', palm: 'tree', smalltree: 'tree', bush: 'tree', rock: 'rock', bigrock: 'rock', stones: 'rock', path: 'rock', pot: 'tree', bench: 'sofa', car: 'car', person: 'position', streetlight: 'lamp', s_head: 'sculpt', s_sphere: 'circle', s_box: 'cube', s_cyl: 'cyl', s_plane: 'rect' };
+    const LI = { sofaL: 'sofa', armchair: 'sofa', coffeetable: 'table', sidetable: 'table', tvunit: 'tv', bookcase: 'shelf', rug: 'rect', curtain: 'window', floorlamp: 'lamp', plant: 'tree', bedsingle: 'bed', kidsbed: 'bed', nightstand: 'wardrobe', dresser: 'wardrobe', vanity: 'table', counter: 'wardrobe', wallcab: 'wardrobe', cornercounter: 'wardrobe', sinkcounter: 'wardrobe', stove: 'wardrobe', fridge: 'wardrobe', microwave: 'tv', island: 'table', diningset: 'table', barstool: 'chair', toilet: 'chair', basin: 'pool', bathtub: 'pool', shower: 'pool', towel: 'rect', desk: 'table', officechair: 'chair', filing: 'wardrobe', shopcounter: 'table', cashdesk: 'table', displayshelf: 'shelf', cube: 'cube', cyl: 'cyl', cone: 'cone', sphere: 'circle', pyramid: 'cone', chair: 'chair', table: 'table', roundtable: 'table', sofa: 'sofa', bed: 'bed', wardrobe: 'wardrobe', kitchen: 'wardrobe', tv: 'tv', lamp: 'lamp', shelf: 'shelf', door: 'door', window: 'window', window2: 'window', stairs: 'stairs', column: 'cyl', wall: 'rect', fence: 'fence', roof: 'home', pool: 'pool', tree: 'tree', pine: 'pine', palm: 'tree', smalltree: 'tree', bush: 'tree', rock: 'rock', bigrock: 'rock', stones: 'rock', path: 'rock', pot: 'tree', bench: 'sofa', car: 'car', person: 'position', streetlight: 'lamp', s_head: 'sculpt', s_sphere: 'circle', s_box: 'cube', s_cyl: 'cyl', s_plane: 'rect' };
     const cats = [...LIBRARY.map(c => [c.cat, c.icon]), ['ناو مۆدێل', 'component']];
     if (!cats.some(c => c[0] === UI.libCat)) UI.libCat = cats[0][0];
     b.append(h('div', { class: 'ctabs' }, cats.map(([n, ic]) => h('button', { class: n === UI.libCat ? 'on' : '', onclick: () => { UI.libCat = n; renderSheet(); } }, h('span', { html: icon(ic, 18) }), n))));
@@ -411,7 +411,7 @@ const PANELS = {
       b.append(h('div', { class: 'libgrid' }, cat.items.map(it => h('button', {
         class: 'libitem' + (it.name.includes('زیرەک') || it.sculpt ? ' dyn' : ''),
         onclick: () => { if (it.sculpt) { const o = startShape(it.sculpt); placeModel(o, true); enterSculpt(o); openSheet(null); } else placeModel(it.make()); },
-      }, h('span', { class: 'li', html: icon(LI[it.id] || 'cube', 30) }), it.name.replace(' زیرەک', '')))));
+      }, h('span', { class: 'li' }, h('img', { src: 'thumbs/lib/' + it.id + '.jpg', loading: 'lazy', onerror: e => { e.target.parentNode.innerHTML = icon(LI[it.id] || 'cube', 30); } })), it.name.replace(/ی? زیرەک/, '')))));
     } else {
       const comps = Object.keys(DOC.components);
       b.append(sec('کۆمپۆنێنتەکانی ناو مۆدێل', comps.length ? h('div', { class: 'libgrid' }, comps.map(n => h('button', { class: 'libitem', onclick: () => placeModel(deser(DOC.components[n])) }, h('span', { class: 'li', html: icon('component', 30) }), n))) : h('p', { class: 'muted' }, 'شتێک هەڵبژێرە و «کۆمپۆنێنت» دابگرە بۆ پاشەکەوتکردنی لێرە')));
@@ -712,5 +712,5 @@ $('#title').textContent = DOC.name;
 applyStyle(); applyTags(); rebuildAnnotations(); refreshSelectionBar(); UI.refresh();
 buildDrawer(); renderPalette(); showHome(true);
 setTimeout(() => $('#splash')?.remove(), 300);
-window.SKAPP = { V, DOC, setTool, getTools, commit, undo, openSheet, zoomExtents, setView, setSelection, loadTemplate, showHome, clearWorld };
+window.SKAPP = { LIBRARY, placeModel, V, DOC, setTool, getTools, commit, undo, openSheet, zoomExtents, setView, setSelection, loadTemplate, showHome, clearWorld };
 import('./features.js').then(m => { window.SKAPP.GEO = m.GEO; });
