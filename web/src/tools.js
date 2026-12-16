@@ -654,6 +654,38 @@ tools.section = {
   up() { state = {}; },
 };
 
+// ----- freehand (pen / finger sketch) -----
+tools.freehand = {
+  hint: 'بە قەڵەم یان پەنجە بە ئازادی بکێشە. گەڕانەوە بۆ خاڵی سەرەتا = ڕووکار',
+  start() { state = {}; },
+  hover(c) { showSnap(snapPick(c.x, c.y, {})); },
+  down(c) { const pk = snapPick(c.x, c.y, {}); if (!pk) return; state = { P: planeFromPick(pk), pts: [pk.p.clone()], lx: c.x, ly: c.y }; },
+  drag(c) {
+    if (!state.P) return;
+    if (Math.hypot(c.x - state.lx, c.y - state.ly) < 4) return; state.lx = c.x; state.ly = c.y;
+    const p = screenRay(c.x, c.y).ray.intersectPlane(state.P.plane, new THREE.Vector3()); if (!p) return;
+    state.pts.push(p); clearOverlay(); ovLine(state.pts, 0x1e88ff);
+  },
+  up() {
+    const pts = state.pts; if (!pts || pts.length < 3) { state = {}; clearOverlay(); return; }
+    const simp = simplify(pts, 0.004 * pts[0].distanceTo(V.camera.position));
+    const closed = simp.length > 3 && simp[0].distanceTo(simp[simp.length - 1]) < 0.06 * pts[0].distanceTo(V.camera.position) / 3;
+    if (closed) { simp.pop(); commitPolygon(simp, state.P, 'کێشانی دەستی'); }
+    else { const s = new Solid(); simp.forEach(p => s.verts.push(p.clone())); for (let i = 0; i < simp.length - 1; i++) s.lines.push([i, i + 1]); V.world.add(makeSolidObject(s, 'کێشانی دەستی')); }
+    commit(); state = {}; clearOverlay();
+  },
+  cancel() { state = {}; clearOverlay(); },
+};
+function simplify(pts, tol) { // Douglas-Peucker
+  if (pts.length < 3) return pts.slice();
+  const keep = new Array(pts.length).fill(false); keep[0] = keep[pts.length - 1] = true;
+  const st = [[0, pts.length - 1]];
+  while (st.length) { const [a, b] = st.pop(); let md = 0, mi = -1; const A = pts[a], Bp = pts[b]; const ab = Bp.clone().sub(A); const L = ab.lengthSq() || 1e-12;
+    for (let i = a + 1; i < b; i++) { const t = Math.max(0, Math.min(1, pts[i].clone().sub(A).dot(ab) / L)); const d = pts[i].distanceTo(A.clone().addScaledVector(ab, t)); if (d > md) { md = d; mi = i; } }
+    if (md > tol) { keep[mi] = true; st.push([a, mi], [mi, b]); } }
+  return pts.filter((_, i) => keep[i]);
+}
+
 // ----- interact (dynamic components) -----
 tools.interact = {
   hint: 'دەست لە دەرگا یان پەنجەرەی زیرەک بدە بۆ کردنەوە و داخستن',
@@ -725,6 +757,7 @@ tools.orbit = { hint: 'بە یەک پەنجە بسووڕێنە، بە دوو پ�
 tools.pan = { hint: 'بە یەک پەنجە دیمەن بجوڵێنە' };
 
 // ---------- tool switching & pointer routing ----------
+export function applyPenMode() { V.controls.enableRotate = T.name === 'orbit' || (UI.penMode && T.name !== 'pan'); V.controls.touches.ONE = T.name === 'pan' ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; }
 export function setTool(name) {
   const old = tools[T.name]; old?.stop?.();
   clearOverlay(); showSnap(null);
@@ -732,7 +765,7 @@ export function setTool(name) {
   const c = V.controls;
   c.touches.ONE = name === 'pan' ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
   c.mouseButtons.LEFT = name === 'pan' ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
-  c.enableRotate = name === 'orbit';
+  c.enableRotate = name === 'orbit' || (UI.penMode && name !== 'pan');
   if (name === 'pan') c.enablePan = true;
   if (!['move', 'rotate', 'scale'].includes(name)) tc.detach();
   T.current.start?.();
@@ -784,35 +817,49 @@ export function initTools() {
   tc.addEventListener('change', () => { V.dirty = true; });
   const updSnap = () => { tc.setTranslationSnap(DOC.settings.snap ? DOC.settings.grid : null); tc.setRotationSnap(DOC.settings.snap ? THREE.MathUtils.degToRad(DOC.settings.angleSnap) : null); };
   updSnap(); T.updateSnap = updSnap;
-  T.setCamera = cam => { tc.camera = cam; V.controls.object = cam; };
+  T.setCamera = cam => { tc.camera = cam; V.dirty = true; };
 
   const ptrs = new Map(); let g = null;
-  el.addEventListener('pointerdown', e => {
+  // Pointer routing. Pen mode (stylus): the pen works the tools, fingers move the camera (palm rejection).
+  const host = V.container;
+  const toolPtr = e => !(UI.penMode && e.pointerType === 'touch');
+  const penSeen = e => {
+    if (e.pointerType === 'pen' && !UI.penMode && !UI.penAsked) { UI.penAsked = true; UI.penMode = true; applyPenMode(); UI.toast('قەڵەم ناسرایەوە: قەڵەم بۆ کێشان، پەنجە بۆ سووڕاندنی دیمەن'); UI.refresh(); }
+  };
+  host.addEventListener('pointerdown', e => {
+    if (e.target !== el) return;
+    penSeen(e);
+    if (!toolPtr(e)) return; // finger in pen mode -> camera only
+    if (UI.penMode && e.pointerType === 'pen') V.controls.enabled = false;
     ptrs.set(e.pointerId, e);
     if (ptrs.size > 1) { if (g && g.active) { T.current.cancel?.(); clearOverlay(); } g = null; return; }
-    if (e.button && e.button !== 0) return;
+    if (e.button && e.button !== 0 && e.pointerType !== 'pen') return;
     g = { x: e.clientX, y: e.clientY, t: Date.now(), active: true, moved: false };
-    T.current.down?.({ x: e.clientX, y: e.clientY, e });
-  });
-  el.addEventListener('pointermove', e => {
+    T.current.down?.({ x: e.clientX, y: e.clientY, e, pressure: e.pointerType === 'pen' ? e.pressure || 0.5 : 1 });
+  }, true);
+  host.addEventListener('pointermove', e => {
+    if (e.target !== el && !ptrs.has(e.pointerId)) return;
+    if (!toolPtr(e)) return;
     if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, e);
     if (ptrs.size > 1) return;
+    const thr = e.pointerType === 'pen' ? 3 : 8;
     if (g && g.active) {
-      if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 8) g.moved = true;
-      if (g.moved && !tc.dragging) T.current.drag?.({ x: e.clientX, y: e.clientY, e });
-    } else if (e.pointerType === 'mouse') T.current.hover?.({ x: e.clientX, y: e.clientY, e });
-  });
+      if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > thr) g.moved = true;
+      if (g.moved && !tc.dragging) T.current.drag?.({ x: e.clientX, y: e.clientY, e, pressure: e.pointerType === 'pen' ? e.pressure || 0.5 : 1 });
+    } else if (e.pointerType === 'mouse' || e.pointerType === 'pen') T.current.hover?.({ x: e.clientX, y: e.clientY, e }); // pen hover (S Pen) shows previews
+  }, true);
   const end = e => {
+    if (e.pointerType === 'pen' && UI.penMode) V.controls.enabled = true;
     const had = ptrs.has(e.pointerId); ptrs.delete(e.pointerId);
     if (!had || !g || !g.active) { if (!ptrs.size) g = null; return; }
     const tap = !g.moved && Date.now() - g.t < 600;
     g.active = false;
     if (!tc.dragging) T.current.up?.({ x: e.clientX, y: e.clientY, e }, tap);
     g = null;
-    if (e.pointerType !== 'mouse') showSnap(null);
+    if (e.pointerType === 'touch') showSnap(null);
   };
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); if (g) T.current.cancel?.(); g = null; });
+  host.addEventListener('pointerup', end, true);
+  host.addEventListener('pointercancel', e => { if (e.pointerType === 'pen' && UI.penMode) V.controls.enabled = true; ptrs.delete(e.pointerId); if (g) T.current.cancel?.(); g = null; }, true);
   el.addEventListener('contextmenu', e => e.preventDefault());
   setTool('select');
 }

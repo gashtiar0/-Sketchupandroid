@@ -101,14 +101,14 @@ function hitSculpt(c, obj) {
   if (!h || !h.sculpt || (obj && h.obj !== obj)) return null;
   return h;
 }
-function apply(mesh, pW, nW, startData) {
+function apply(mesh, pW, nW, pressure = 1) {
   const obj = mesh.parent; obj.updateMatrixWorld();
   const inv = new THREE.Matrix4().copy(mesh.matrixWorld).invert();
   const p = pW.clone().applyMatrix4(inv); const n = nW.clone().transformDirection(inv);
   const scale = mesh.getWorldScale(new THREE.Vector3()).x || 1;
   const R = SC.radius / scale; const R2 = R * R;
   const pos = mesh.geometry.attributes.position; const nor = mesh.geometry.attributes.normal;
-  const k = SC.strength * (SC.invert ? -1 : 1);
+  const k = SC.strength * (SC.invert ? -1 : 1) * Math.min(1.5, Math.max(0.15, pressure * (pressure < 1 ? 1.6 : 1)));
   const centers = [[p, n]];
   if (SC.sym) centers.push([new THREE.Vector3(-p.x, p.y, p.z), new THREE.Vector3(-n.x, n.y, n.z)]);
   const adj = (SC.brush === 'smooth' || SC.brush === 'flatten') ? adjacency(mesh) : null;
@@ -157,7 +157,7 @@ export const sculptTool = {
       cs.forEach((cc, ci) => { for (let i = 0; i < pos.count; i++) { tmp.fromBufferAttribute(pos, i); const d = tmp.distanceTo(cc); if (d < R) { const t = 1 - d / R; sel.push([i, t * t * (3 - 2 * t), ci, tmp.clone()]); } } });
       const camDir = new THREE.Vector3(); V.camera.getWorldDirection(camDir);
       st.grab = { sel, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(camDir.negate(), h.point), start: h.point.clone(), inv };
-    } else apply(mesh, h.point, h.normal);
+    } else apply(mesh, h.point, h.normal, c.pressure ?? 1);
   },
   drag(c) {
     if (!st) return;
@@ -170,7 +170,7 @@ export const sculptTool = {
     }
     const h = hitSculpt(c, st.mesh.parent); if (!h) return;
     if (h.point.distanceTo(st.last) < SC.radius * 0.15) return;
-    st.last.copy(h.point); apply(st.mesh, h.point, h.normal);
+    st.last.copy(h.point); apply(st.mesh, h.point, h.normal, c.pressure ?? 1);
   },
   up() { if (st) { st = null; sculptTool.onCommit?.(); } },
   cancel() { st = null; },

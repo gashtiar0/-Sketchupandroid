@@ -130,9 +130,9 @@ export function rebuild(obj) {
   const geom = new THREE.BufferGeometry();
   let start = 0, mi = 0;
   for (const [m, list] of byMat) {
-    let cnt = 0; const tp = m ? matById(m)?.topProj : null;
+    let cnt = 0; const md = m ? matById(m) : null; const tp = md?.topProj; const pj = md?.proj;
     for (const { tris, n, B, fi } of list) for (const t of tris) {
-      for (const i of t) { const v = s.verts[i]; pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); if (tp) uv.push((v.x - tp.x0) / tp.w, 1 - (v.z - tp.z0) / tp.h); else uv.push(v.dot(B.u), v.dot(B.v)); }
+      for (const i of t) { const v = s.verts[i]; pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); if (tp) uv.push((v.x - tp.x0) / tp.w, 1 - (v.z - tp.z0) / tp.h); else if (pj) uv.push(((v.x - pj.o[0]) * pj.u[0] + (v.y - pj.o[1]) * pj.u[1] + (v.z - pj.o[2]) * pj.u[2]) / pj.w, ((v.x - pj.o[0]) * pj.v[0] + (v.y - pj.o[1]) * pj.v[1] + (v.z - pj.o[2]) * pj.v[2]) / pj.h); else uv.push(v.dot(B.u), v.dot(B.v)); }
       triFace.push(fi); cnt++;
     }
     geom.addGroup(start, cnt * 3, mi++); start += cnt * 3;

@@ -1,7 +1,7 @@
 // Solid inspector, material report, sandbox terrain, geo-location terrain, match photo
 import * as THREE from 'three';
 import Delaunator from 'delaunator';
-import { Solid, edgeMap, faceNormal, faceArea, triangulateFace, loopEdges } from './model.js';
+import { Solid, edgeMap, faceNormal, faceArea, triangulateFace, loopEdges, addPolygon, pushPull } from './model.js';
 import { V, makeSolidObject, rebuild, isVisibleObj, hitFaces, screenRay } from './viewer.js';
 import { DOC, fmt, fmtArea, commit } from './doc.js';
 import { matById, customMaterials, invalidateMaterial } from './materials.js';
@@ -199,4 +199,72 @@ export function setMatchPhoto(dataUrl, opacity = 1) {
     if (!V.bgColor) V.bgColor = '#' + (V.scene.background?.isColor ? V.scene.background.getHexString() : 'e9eef3');
     V.scene.background = t; V.grid.visible = false; V.dirty = true;
   });
+}
+
+// ================= Photos: reference image planes & photo -> 3D shape =================
+function loadImageData(dataUrl, max = 260) {
+  return new Promise((res, rej) => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const w = Math.max(2, Math.round(im.width * k)), h = Math.max(2, Math.round(im.height * k)); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h); res({ img: im, w, h, data: g.getImageData(0, 0, w, h).data, aspect: im.width / im.height }); }; im.onerror = () => rej(new Error('وێنەکە نەخوێندرایەوە')); im.src = dataUrl; });
+}
+async function shrinkDataUrl(dataUrl, max = 1600) {
+  const { img } = await loadImageData(dataUrl, 4);
+  const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.85);
+}
+// a flat picture you can trace over. mode: 'ground' (plans, site photos) or 'wall' (standing)
+export async function imagePlane(dataUrl, widthM, mode = 'ground') {
+  const url = await shrinkDataUrl(dataUrl); const { aspect } = await loadImageData(url, 8);
+  const w = widthM, h = widthM / aspect; const id = 'img' + Date.now();
+  const s = new Solid();
+  let pts, n, proj;
+  if (mode === 'ground') { pts = [[0, 0, 0], [w, 0, 0], [w, 0, h], [0, 0, h]]; n = [0, 1, 0]; proj = { o: [0, 0, h], u: [1, 0, 0], v: [0, 0, -1], w, h }; }
+  else { pts = [[0, 0, 0], [w, 0, 0], [w, h, 0], [0, h, 0]]; n = [0, 0, 1]; proj = { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w, h }; }
+  customMaterials.push({ id, name: 'وێنە', color: '#ffffff', img: url, proj });
+  s.verts = pts.map(p => new THREE.Vector3(...p)); s.faces.push({ o: [0, 1, 2, 3], h: [], m: id });
+  if (new THREE.Vector3(...n).dot(faceNormal(s, s.faces[0])) < 0) s.faces[0].o.reverse();
+  return s;
+}
+// photo -> silhouette -> extruded 3D shape (works best with a plain background or transparent PNG)
+export async function imageToShape(dataUrl, widthM, depthM, opt = {}) {
+  const url = await shrinkDataUrl(dataUrl, 1200);
+  const { w, h, data } = await loadImageData(url, 220);
+  // background colour = average of the border pixels
+  let br = 0, bg = 0, bb = 0, bn = 0; const px = (x, y) => (y * w + x) * 4;
+  for (let x = 0; x < w; x++) for (const y of [0, h - 1]) { const k = px(x, y); br += data[k]; bg += data[k + 1]; bb += data[k + 2]; bn++; }
+  for (let y = 0; y < h; y++) for (const x of [0, w - 1]) { const k = px(x, y); br += data[k]; bg += data[k + 1]; bb += data[k + 2]; bn++; }
+  br /= bn; bg /= bn; bb /= bn;
+  const hasAlpha = (() => { for (let i = 3; i < data.length; i += 4) if (data[i] < 200) return true; return false; })();
+  const thr = opt.threshold ?? 60;
+  const M = new Uint8Array((w + 2) * (h + 2)); const W2 = w + 2;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = px(x, y); const on = hasAlpha ? data[k + 3] > 128 : Math.hypot(data[k] - br, data[k + 1] - bg, data[k + 2] - bb) > thr;
+    M[(y + 1) * W2 + x + 1] = on ? 1 : 0;
+  }
+  // keep the largest connected blob, fill its holes
+  const lab = new Int32Array(M.length); let best = 0, bestN = 0, cur = 0;
+  for (let i = 0; i < M.length; i++) { if (!M[i] || lab[i]) continue; cur++; let n = 0; const st = [i]; lab[i] = cur; while (st.length) { const j = st.pop(); n++; for (const d of [1, -1, W2, -W2]) { const q = j + d; if (q >= 0 && q < M.length && M[q] && !lab[q]) { lab[q] = cur; st.push(q); } } } if (n > bestN) { bestN = n; best = cur; } }
+  if (bestN < 20) throw new Error('شێوەیەک لە وێنەکەدا نەدۆزرایەوە — وێنەیەک بە پاشبنەمای سادە هەڵبژێرە');
+  for (let i = 0; i < M.length; i++) M[i] = lab[i] === best ? 1 : 0;
+  // outline: Moore-neighbour tracing
+  let start = -1; for (let i = 0; i < M.length; i++) if (M[i]) { start = i; break; }
+  const dirs = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+  const contour = []; let cx = start % W2, cy = Math.floor(start / W2), dir = 6; const sx = cx, sy = cy; let guard = 0;
+  do {
+    contour.push([cx, cy]); let found = false;
+    for (let k = 0; k < 8; k++) { const d = (dir + 6 + k) % 8; const nx = cx + dirs[d][0], ny = cy + dirs[d][1]; if (M[ny * W2 + nx]) { cx = nx; cy = ny; dir = d; found = true; break; } }
+    if (!found) break;
+  } while ((cx !== sx || cy !== sy) && guard++ < 20000);
+  // simplify (Douglas-Peucker in pixels)
+  const dp = (pts, tol) => { const keep = new Array(pts.length).fill(false); keep[0] = keep[pts.length - 1] = true; const st = [[0, pts.length - 1]]; while (st.length) { const [a, b] = st.pop(); let md = 0, mi = -1; for (let i = a + 1; i < b; i++) { const [x0, y0] = pts[a], [x1, y1] = pts[b], [x, y] = pts[i]; const L = Math.hypot(x1 - x0, y1 - y0) || 1e-9; const d = Math.abs((y1 - y0) * x - (x1 - x0) * y + x1 * y0 - y1 * x0) / L; if (d > md) { md = d; mi = i; } } if (md > tol) { keep[mi] = true; st.push([a, mi], [mi, b]); } } return pts.filter((_, i) => keep[i]); };
+  let poly = dp(contour, opt.detail ?? 0.9); if (poly.length < 3) throw new Error('شێوەکە زۆر بچووکە');
+  const sc = widthM / w; const H = h * sc;
+  const pts3 = poly.map(([x, y]) => new THREE.Vector3((x - 1) * sc, H - (y - 1) * sc, 0));
+  const s = new Solid(); const ids = addPolygon(s, pts3, new THREE.Vector3(0, 0, 1));
+  if (!ids.length) throw new Error('شێوەکە دروست نەبوو');
+  const id = 'img' + Date.now();
+  customMaterials.push({ id, name: 'وێنەی شێوە', color: '#ffffff', img: url, proj: { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: widthM, h: H } });
+  s.faces[ids[0]].m = id;
+  pushPull(s, ids[0], depthM);
+  s.faces.forEach(f => { if (f.m !== id) f.m = opt.sideMat || 'white'; });
+  s.soft = true;
+  return s;
 }
