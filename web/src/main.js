@@ -12,6 +12,7 @@ import { buildSheets, sheetsToPDF } from './layout.js';
 import { commands, listExtensions, setEnabled, installExtension, removeExtension, loadAll } from './extensions.js';
 import { solidToGeometry, geometryToSolid, mirrorSolid, solidBounds, faceArea } from './model.js';
 import { icon } from './icons.js';
+import { TEMPLATES } from './templates.js';
 import { SC, sculptTool, startShape, solidToSculpt, subdivideObject, setSculptColor } from './sculpt.js';
 import { DYN, isDyn, regen, interact } from './dynamic.js';
 import { inspectSolid, repairSolid, solidVolume, buildReport, terrainGrid, terrainFromContours, smooveTool, SB, geoTerrain, setMatchPhoto } from './features.js';
@@ -49,40 +50,110 @@ const confirmBox = q => new Promise(res => {
 });
 UI.refresh = () => { refreshToolbar(); refreshOptions(); };
 
-// ---------- toolbar ----------
-const TOOLS = [
-  ['select', 'هەڵبژاردن'], ['line', 'هێڵ'], ['rect', 'لاکێشە'], ['circle', 'بازنە'], ['polygon', 'فرەلا'], ['arc', 'کەوانە'],
-  ['pushpull', 'ڕاکێشان'], ['offset', 'لێوار'], ['followme', 'Follow Me'], ['move', 'جوڵاندن'], ['rotate', 'سووڕاندن'], ['scale', 'گەورەکردن'],
-  ['paint', 'ڕەنگکردن'], ['eraser', 'سڕینەوە'], ['tape', 'پێوانە'], ['protractor', 'گۆشە'], ['dim', 'دووری'], ['text', 'دەق'], ['section', 'بڕین'],
-  ['interact', 'کارلێک'], ['position', 'شوێنی کامێرا'], ['walk', 'ڕۆیشتن'], ['look', 'سەیرکردن'], ['smoove', 'زەوی'], ['sculpt', 'پەیکەرتاشی'],
-  ['orbit', 'سووڕانەوە'], ['pan', 'جوڵاندنی دیمەن'],
+// ---------- tool palette (categories) ----------
+const TOOLNAMES = { select: 'هەڵبژاردن', eraser: 'سڕینەوە', paint: 'ڕەنگکردن', line: 'هێڵ', rect: 'لاکێشە', circle: 'بازنە', polygon: 'فرەلا', arc: 'کەوانە',
+  pushpull: 'ڕاکێشان', offset: 'لێوار', followme: 'Follow Me', move: 'جوڵاندن', rotate: 'سووڕاندن', scale: 'گەورەکردن',
+  tape: 'پێوانە', protractor: 'گۆشەپێو', dim: 'هێڵی پێوانە', text: 'دەق', section: 'بڕین',
+  orbit: 'سووڕانەوە', pan: 'جوڵاندنی دیمەن', zoomext: 'هەموو مۆدێل', position: 'شوێنی کامێرا', walk: 'ڕۆیشتن', look: 'سەیرکردن',
+  interact: 'کارلێک', smoove: 'زەوی', sculpt: 'پەیکەرتاشی' };
+const CATS = [
+  { id: 'main', name: 'سەرەکی', icon: 'select', tools: ['select', 'eraser', 'paint', 'move', 'orbit', 'zoomext'] },
+  { id: 'draw', name: 'کێشان', icon: 'rect', tools: ['line', 'rect', 'circle', 'polygon', 'arc'] },
+  { id: 'edit', name: 'دەستکاری', icon: 'pushpull', tools: ['pushpull', 'offset', 'followme', 'move', 'rotate', 'scale'] },
+  { id: 'measure', name: 'پێوانە', icon: 'tape', tools: ['tape', 'protractor', 'dim', 'text', 'section'] },
+  { id: 'camera', name: 'کامێرا', icon: 'orbit', tools: ['orbit', 'pan', 'zoomext', 'position', 'walk', 'look'] },
+  { id: 'extra', name: 'تایبەت', icon: 'sculpt', tools: ['interact', 'smoove', 'sculpt'] },
 ];
-const tb = $('#tools');
-TOOLS.forEach(([k, n]) => tb.append(h('button', { 'data-t': k, title: n, onclick: () => { if (k === 'sculpt') enterSculpt(); else setTool(k); if (k === 'paint' && !sheetOpen) openSheet('materials'); } }, h('span', { html: icon(k) }), h('small', {}, n))));
+let curCat = 'main';
+function pickTool(k) {
+  if (k === 'zoomext') { zoomExtents(); return; }
+  if (k === 'sculpt') { enterSculpt(); return; }
+  setTool(k);
+  if (k === 'paint') openSheet('materials');
+}
+function renderPalette() {
+  const p = $('#palette'); p.innerHTML = '';
+  const cats = h('div', { class: 'cats' }, CATS.map(c => h('button', { class: c.id === curCat ? 'on' : '', onclick: () => { curCat = c.id; renderPalette(); } }, h('span', { html: icon(c.icon, 20) }), h('small', {}, c.name))));
+  const cat = CATS.find(c => c.id === curCat);
+  const tl = h('div', { class: 'tl' }, h('div', { class: 'cattitle' }, cat.name), cat.tools.map(k => h('button', { 'data-t': k, class: k === T.name ? 'on' : '', onclick: () => pickTool(k) }, h('span', { html: icon(k, 24) }), h('small', {}, TOOLNAMES[k]))));
+  p.append(cats, tl);
+}
 function enterSculpt(target) {
   if (target) V.sculptTarget = target;
   if (!V.sculptTarget || !V.sculptTarget.parent) {
     const ex = V.world.children.find(o => o.userData?.kind === 'sculpt' && o.visible);
     if (ex) V.sculptTarget = ex; else { const o = startShape('sphere'); placeModel(o, true); V.sculptTarget = o; }
   }
-  setSelection([]); setTool('sculpt');
+  setSelection([]); curCat = 'extra'; setTool('sculpt');
 }
-tb.append(h('button', { title: 'هەموو مۆدێل', onclick: zoomExtents }, h('span', { html: icon('zoomext') }), h('small', {}, 'هەمووی')));
-function refreshToolbar() { tb.querySelectorAll('button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === T.name)); }
+function refreshToolbar() {
+  const c = CATS.find(c => c.tools.includes(T.name)); if (c && !CATS.find(x => x.id === curCat).tools.includes(T.name)) curCat = c.id;
+  renderPalette();
+  const ti = $('#toolinfo'); if (ti) ti.innerHTML = `<span>${icon(T.name, 16)}</span>${TOOLNAMES[T.name] || ''}`;
+}
 
 // ---------- top bar ----------
 $('#btnMenu').innerHTML = icon('menu'); $('#btnUndo').innerHTML = icon('undo'); $('#btnRedo').innerHTML = icon('redo'); $('#btnViews').innerHTML = icon('cube');
-$('#btnLib').innerHTML = icon('library'); $('#btnMat').innerHTML = icon('materials');
-$('#btnMenu').onclick = () => openSheet(sheetOpen ? null : lastSheet || 'file');
+$('#btnLib').innerHTML = icon('library'); $('#btnMat').innerHTML = icon('materials'); $('#btnHome').innerHTML = icon('home');
+$('#btnMenu').onclick = () => toggleDrawer();
 $('#btnUndo').onclick = () => { if (!undo()) UI.toast('هیچ نییە بۆ گەڕانەوە'); };
 $('#btnRedo').onclick = () => redo();
-$('#btnLib').onclick = () => openSheet('library');
+$('#btnLib').onclick = () => openSheet(sheetOpen === 'library' ? null : 'library');
 $('#btnMat').onclick = () => { setTool('paint'); openSheet('materials'); };
+$('#btnHome').onclick = () => showHome(true);
 $('#btnViews').onclick = () => $('#viewsMenu').classList.toggle('show');
-const VIEWS = [['iso', 'ئایزۆمێتریک'], ['top', 'سەرەوە'], ['front', 'پێشەوە'], ['right', 'ڕاست'], ['left', 'چەپ'], ['back', 'دواوە'], ['bottom', 'خوارەوە']];
-VIEWS.forEach(([k, n]) => $('#viewsMenu').append(h('button', { onclick: () => { setView(k); $('#viewsMenu').classList.remove('show'); } }, n)));
-$('#viewsMenu').append(h('button', { onclick: () => { V.parallel = !V.parallel; setParallel(V.parallel); T.setCamera(V.camera); $('#viewsMenu').classList.remove('show'); UI.toast(V.parallel ? 'دیمەنی هاوتەریب' : 'دیمەنی پێرسپێکتیڤ'); } }, 'پێرسپێکتیڤ / هاوتەریب'));
+const VIEWS = [['iso', 'ئایزۆمێتریک', 'cube'], ['top', 'سەرەوە', 'vtop'], ['front', 'پێشەوە', 'vfront'], ['right', 'لای ڕاست', 'vright'], ['left', 'لای چەپ', 'vleft'], ['back', 'دواوە', 'vfront'], ['bottom', 'خوارەوە', 'vtop']];
+VIEWS.forEach(([k, n, ic]) => $('#viewsMenu').append(h('button', { onclick: () => { setView(k); $('#viewsMenu').classList.remove('show'); } }, h('span', { html: icon(ic, 18) }), n)));
+$('#viewsMenu').append(h('button', { onclick: () => { V.parallel = !V.parallel; setParallel(V.parallel); T.setCamera(V.camera); $('#viewsMenu').classList.remove('show'); UI.toast(V.parallel ? 'دیمەنی هاوتەریب' : 'دیمەنی پێرسپێکتیڤ'); } }, h('span', { html: icon('persp', 18) }), 'پێرسپێکتیڤ / هاوتەریب'));
 $('#title').onclick = async () => { const n = await UI.prompt('ناوی پڕۆژە:', DOC.name); if (n) { DOC.name = n; $('#title').textContent = n; commit(); } };
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#viewsMenu,#btnViews')) $('#viewsMenu').classList.remove('show'); });
+
+// ---------- drawer (main menu) ----------
+const MENU = [
+  ['پڕۆژە', [['home', 'سەرەکی و نموونەکان', 'home'], ['file', 'فایل — پاشەکەوت و کردنەوە', 'file'], ['export', 'هاوردە و هەناردە', 'export']]],
+  ['مۆدێل', [['library', 'کتێبخانەی مۆدێل', 'library'], ['materials', 'ماتریاڵەکان', 'materials'], ['tags', 'تاگەکان (Layers)', 'layers'], ['scenes', 'دیمەنەکان و ڤیدیۆ', 'scenes'], ['info', 'زانیاری مۆدێل', 'info']]],
+  ['پیشاندان', [['style', 'شێوازی پیشاندان', 'style'], ['shadows', 'سێبەری خۆر', 'sun'], ['photo', 'Match Photo', 'photo']]],
+  ['ئامرازی تایبەت', [['sandbox', 'زەوی و نەخشە', 'smoove'], ['sculpt', 'پەیکەرتاشی', 'sculpt'], ['print', 'پرێنتی 3D', 'print'], ['ext', 'پێوەکراوەکان', 'ext']]],
+  ['دەرچوون', [['layout', 'LayOut — نەخشەی PDF', 'layout'], ['render', 'ڕێندەری واقیعی', 'render'], ['report', 'ڕاپۆرتی کەرەستە', 'report']]],
+  ['', [['settings', 'ڕێکخستن', 'settings'], ['about', 'دەربارە', 'infoc']]],
+];
+function buildDrawer() {
+  const d = $('#drawer'); d.innerHTML = '';
+  const box = h('div', { class: 'dbox' }, h('div', { class: 'dhead' }, h('div', { class: 'logo' }, h('span', { html: icon('cube', 28) }), h('div', {}, h('b', {}, 'Skechup'), h('small', {}, 'گەشتیار یوسف و تیمی پرۆفیسۆر')))));
+  MENU.forEach(([title, items]) => {
+    if (title) box.append(h('div', { class: 'dsec' }, title));
+    items.forEach(([k, n, ic]) => box.append(h('button', { class: 'ditem', onclick: () => { toggleDrawer(false); if (k === 'home') showHome(true); else if (k === 'export') openSheet('file'); else if (k === 'report') doReport(); else openSheet(k); } }, h('span', { html: icon(ic, 22) }), n)));
+  });
+  d.append(h('div', { class: 'dback', onclick: () => toggleDrawer(false) }), box);
+}
+function toggleDrawer(v) { $('#drawer').classList.toggle('show', v); }
+async function doReport() { const r = buildReport(); const n = await saveFile((DOC.name || 'report') + '_report.csv', r.csv, 'text/csv'); UI.toast('ڕاپۆرت پاشەکەوت کرا: ' + n); }
+
+// ---------- home (start screen + templates) ----------
+function showHome(v) {
+  const H = $('#home'); H.classList.toggle('show', v); if (!v) return;
+  H.innerHTML = '';
+  const saves = getSaves().slice(0, 8);
+  H.append(h('div', { class: 'hwrap' },
+    h('div', { class: 'hhead' }, h('div', { class: 'logo' }, h('span', { html: icon('cube', 40) }), h('div', {}, h('b', {}, 'Skechup'), h('small', {}, 'دیزاینی سێ ڕەهەندی بە کوردی'))),
+      V.world.children.some(c => c.userData?.kind) ? h('button', { class: 'btn pri', onclick: () => showHome(false) }, 'بەردەوامبوون لە پڕۆژە ←') : null),
+    h('h3', {}, 'پڕۆژەی نوێ — نموونە ئامادەکراوەکان'),
+    h('div', { class: 'tgrid' }, TEMPLATES.map(t => h('button', { class: 'tcard', onclick: () => loadTemplate(t.id) },
+      h('div', { class: 'thumb', style: `background-image:url(thumbs/${t.id}.jpg)` }), h('b', {}, t.name), h('small', {}, t.desc)))),
+    h('h3', {}, 'پڕۆژەکانم'),
+    saves.length ? h('div', { class: 'list' }, saves.map(sv => h('button', { class: 'item', onclick: () => { openNamed(sv.key); showHome(false); } }, h('span', { html: icon('file', 20) }), h('span', { class: 'grow' }, sv.name), h('small', {}, new Date(sv.t).toLocaleDateString('en-GB'))))) : h('p', { class: 'muted' }, 'هێشتا هیچ پڕۆژەیەکت پاشەکەوت نەکردووە — لە لیستی ☰ «فایل» پاشەکەوتی بکە'),
+    h('div', { class: 'grid2', style: 'margin-top:12px' }, btn('کردنەوەی فایل', async () => { const f = await pickFile('.skj,.json,.obj,.glb,.gltf,.stl,.dxf'); if (f) { showHome(false); doImport(f); } }), btn('ڕێنمایی بەکارهێنان', () => { showHome(false); openSheet('about'); }))));
+}
+async function loadTemplate(id) {
+  const t = TEMPLATES.find(x => x.id === id);
+  if (V.world.children.some(c => c.userData?.kind) && !(await confirmBox('پڕۆژەی ئێستا دادەخرێت. ئەگەر پاشەکەوتت نەکردووە، گۆڕانکارییەکان لەدەست دەچن. بەردەوام بیت؟'))) return;
+  clearWorld(); DOC.dims = []; DOC.texts = []; DOC.scenes = []; DOC.name = t.id === 'empty' ? 'پڕۆژەی نوێ' : t.name; $('#title').textContent = DOC.name;
+  V.afterTemplateTool = null; t.build(); rebuildAnnotations(); resetUndo(); commit();
+  showHome(false);
+  if (V.afterTemplateTool) { const tt = V.afterTemplateTool; V.afterTemplateTool = null; if (tt === 'sculpt') enterSculpt(V.sculptTarget); }
+  else setTool(t.id === 'empty' ? 'rect' : 'select');
+  if (t.id === 'empty') { tweenCam(new THREE.Vector3(12, 9, 14), new THREE.Vector3(0, 1, 0)); curCat = 'draw'; renderPalette(); } else setTimeout(() => setView(t.view || 'iso'), 30);
+}
 
 // ---------- VCB ----------
 $('#vcbIn').addEventListener('keydown', e => { if (e.key === 'Enter') { submitVCB(); } });
@@ -136,7 +207,8 @@ function refreshSelectionBar() {
   const box = new THREE.Box3(); sel.forEach(o => box.expandByObject(o)); const sz = box.getSize(new THREE.Vector3());
   const nm = sel.length === 1 ? (sel[0].userData.name || (sel[0].userData.kind === 'group' ? 'گروپ' : 'تەن')) : sel.length + ' شت';
   $('#selinfo').textContent = `${nm} — ${fmt(sz.x)} × ${fmt(sz.z)} × ${fmt(sz.y)}` + (V.lastFace && sel.length === 1 ? ` — ڕووبەری ڕووکار: ${fmtArea(V.lastFace.area)}` : '');
-  const A = (label, fn) => bar.append(h('button', { onclick: fn }, label));
+  const SI = { 'گروپ': 'group', 'کۆمپۆنێنت': 'component', 'هەڵوەشاندنەوە': 'explode', 'دووبارەکردنەوە': 'copy', 'ئاوێنە ↔': 'mirror', 'ئاوێنە ↕': 'mirror', 'شاردنەوە': 'hide', 'یەکگرتن ∪': 'union', 'لێدەرکردن −': 'subtract', 'بەیەکداچوون ∩': 'intersect', 'تاگ': 'layers', 'ناو': 'text', 'سڕینەوە': 'eraser', '⚙ ڕێکخستنی زیرەک': 'settings', 'کردنەوە / داخستن': 'interact', 'پەیکەرتاشی': 'sculpt', 'گۆڕین بۆ پەیکەر': 'sculpt', 'پشکنینی پرێنت': 'print' };
+  const A = (label, fn) => bar.append(h('button', { onclick: fn, class: label === 'سڕینەوە' ? 'danger' : '' }, h('span', { html: icon(SI[label] || 'cube', 18) }), label.replace('⚙ ', '')));
   const one = sel.length === 1 ? sel[0] : null;
   if (one && isDyn(one)) {
     const d = DYN[one.userData.dyn.type];
@@ -244,31 +316,38 @@ function setView(k) {
   const b = modelBox(); const c = b.isEmpty() ? new THREE.Vector3(0, 1, 0) : b.getCenter(new THREE.Vector3());
   const r = b.isEmpty() ? 10 : b.getSize(new THREE.Vector3()).length() / 2;
   const dist = r / Math.sin(THREE.MathUtils.degToRad(V.persp.fov / 2)) * (V.persp.aspect < 1 ? 1 / V.persp.aspect : 1) * 1.05;
-  const D = { iso: [1, 0.8, 1.1], top: [0, 1, 0.0001], bottom: [0, -1, 0.0001], front: [0, 0, 1], back: [0, 0, -1], right: [1, 0, 0], left: [-1, 0, 0] }[k];
+  const D = { high: [0.75, 1.9, 1.25], iso: [1, 0.8, 1.1], top: [0, 1, 0.0001], bottom: [0, -1, 0.0001], front: [0, 0, 1], back: [0, 0, -1], right: [1, 0, 0], left: [-1, 0, 0] }[k];
   const dir = new THREE.Vector3(...D).normalize();
   tweenCam(c.clone().addScaledVector(dir, dist), c);
-  if (k !== 'iso' && !V.parallel) { V.parallel = true; setParallel(true); T.setCamera(V.camera); }
-  if (k === 'iso' && V.parallel) { V.parallel = false; setParallel(false); T.setCamera(V.camera); }
+  if (k !== 'iso' && k !== 'high' && !V.parallel) { V.parallel = true; setParallel(true); T.setCamera(V.camera); }
+  if ((k === 'iso' || k === 'high') && V.parallel) { V.parallel = false; setParallel(false); T.setCamera(V.camera); }
 }
 
-// ---------- sheet (panels) ----------
+// ---------- tray (panels): right side in landscape, bottom sheet in portrait ----------
 let sheetOpen = null, lastSheet = null;
-const SHEETS = [
-  ['file', 'فایل'], ['materials', 'ماتریاڵ'], ['library', 'کتێبخانە'], ['tags', 'تاگەکان'], ['scenes', 'دیمەنەکان'], ['shadows', 'سێبەر'],
-  ['style', 'شێواز'], ['sandbox', 'زەوی و نەخشە'], ['print', 'پرێنتی 3D'], ['sculpt', 'پەیکەرتاشی'], ['photo', 'Match Photo'], ['layout', 'LayOut'], ['render', 'ڕێندەر'], ['ext', 'پێوەکراوەکان'], ['info', 'زانیاری'], ['settings', 'ڕێکخستن'], ['about', 'دەربارە'],
-];
+const SHEETS = {
+  file: ['فایل', 'file'], materials: ['ماتریاڵەکان', 'materials'], library: ['کتێبخانەی مۆدێل', 'library'], tags: ['تاگەکان', 'layers'], scenes: ['دیمەنەکان', 'scenes'], shadows: ['سێبەری خۆر', 'sun'],
+  style: ['شێوازی پیشاندان', 'style'], sandbox: ['زەوی و نەخشە', 'smoove'], print: ['پرێنتی 3D', 'print'], sculpt: ['پەیکەرتاشی', 'sculpt'], photo: ['Match Photo', 'photo'], layout: ['LayOut', 'layout'],
+  render: ['ڕێندەری واقیعی', 'render'], ext: ['پێوەکراوەکان', 'ext'], info: ['زانیاری', 'info'], settings: ['ڕێکخستن', 'settings'], about: ['دەربارە', 'infoc'],
+};
 function openSheet(k) {
   sheetOpen = k; if (k) lastSheet = k;
+  $('#app').classList.toggle('tray-open', !!k);
   $('#sheet').classList.toggle('show', !!k);
   if (k) renderSheet();
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 0);
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 260);
 }
 function renderSheet() {
-  const s = $('#sheet'); s.innerHTML = '';
-  const tabs = h('div', { class: 'tabs' }, SHEETS.map(([k, n]) => h('button', { class: k === sheetOpen ? 'on' : '', onclick: () => openSheet(k) }, n)), h('button', { class: 'x', html: icon('close', 18), onclick: () => openSheet(null) }));
+  const s = $('#sheet'); const sc = s.querySelector('.body')?.scrollTop || 0; const same = s.dataset.k === sheetOpen; s.innerHTML = ''; s.dataset.k = sheetOpen;
+  const [title, ic] = SHEETS[sheetOpen] || ['', 'menu'];
+  const head = h('div', { class: 'shead' }, h('span', { class: 'sic', html: icon(ic, 22) }), h('b', {}, title),
+    h('button', { class: 'ib2', title: 'لیست', html: icon('menu', 20), onclick: () => toggleDrawer(true) }),
+    h('button', { class: 'ib2', title: 'داخستن', html: icon('close', 20), onclick: () => openSheet(null) }));
   const body = h('div', { class: 'body' });
-  s.append(h('div', { class: 'grip', onclick: () => openSheet(null) }), tabs, body);
+  s.append(h('div', { class: 'grip', onclick: () => openSheet(null) }), head, body);
   PANELS[sheetOpen]?.(body);
-  setTimeout(() => tabs.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' }), 0);
+  if (same) body.scrollTop = sc;
 }
 const sec = (title, ...kids) => h('div', { class: 'sec' }, title ? h('h4', {}, title) : null, ...kids);
 const btn = (label, fn, cls = '') => h('button', { class: 'btn ' + cls, onclick: fn }, label);
@@ -309,7 +388,9 @@ const PANELS = {
     }, 'pri')));
   },
   library(b) {
-    LIBRARY.forEach(cat => b.append(sec(cat.cat, h('div', { class: 'grid3' }, cat.items.map(it => btn(it.name, () => placeModel(it.make())))))));
+    const LI = { cube: 'cube', cyl: 'cyl', cone: 'cone', sphere: 'circle', pyramid: 'cone', chair: 'chair', table: 'table', roundtable: 'table', sofa: 'sofa', bed: 'bed', wardrobe: 'wardrobe', kitchen: 'wardrobe', tv: 'tv', lamp: 'lamp', shelf: 'shelf', door: 'door', window: 'window', window2: 'window', stairs: 'stairs', column: 'cyl', wall: 'rect', fence: 'fence', roof: 'home', pool: 'pool', tree: 'tree', pine: 'pine', bush: 'tree', bench: 'sofa', car: 'car', person: 'position', streetlight: 'lamp' };
+    b.append(h('p', { class: 'muted' }, 'ئەوانەی بە ڕەنگی پرتەقاڵین زیرەکن: قەبارەیان دەگۆڕدرێت و دەکرێنەوە'));
+    LIBRARY.forEach(cat => b.append(sec(cat.cat, h('div', { class: 'libgrid' }, cat.items.map(it => h('button', { class: 'libitem' + (it.name.includes('زیرەک') ? ' dyn' : ''), onclick: () => placeModel(it.make()) }, h('span', { class: 'li', html: icon(LI[it.id] || 'cube', 30) }), it.name.replace(' زیرەک', '')))))));
     const comps = Object.keys(DOC.components);
     b.append(sec('کۆمپۆنێنتەکانی ناو مۆدێل', comps.length ? h('div', { class: 'grid3' }, comps.map(n => btn(n, () => placeModel(deser(DOC.components[n]))))) : h('p', { class: 'muted' }, 'شتێک هەڵبژێرە و «کۆمپۆنێنت» دابگرە بۆ پاشەکەوتکردنی لێرە')));
     b.append(sec('مۆدێلی دەرەکی', h('p', { class: 'muted' }, 'مۆدێلی OBJ یان GLB لە ئینتەرنێت دابەزێنە و لێرەوە هاوردەی بکە'), btn('هاوردەکردنی مۆدێل', async () => { const f = await pickFile('.obj,.glb,.gltf,.stl,.dxf'); if (f) doImport(f); })));
@@ -605,7 +686,7 @@ try {
 } catch (e) { console.error(e); resetUndo(); }
 $('#title').textContent = DOC.name;
 applyStyle(); applyTags(); rebuildAnnotations(); refreshSelectionBar(); UI.refresh();
-if (!localStorage.getItem('sk_seen')) { localStorage.setItem('sk_seen', '1'); setTimeout(() => openSheet('about'), 400); }
+buildDrawer(); renderPalette(); showHome(true);
 setTimeout(() => $('#splash')?.remove(), 300);
-window.SKAPP = { V, DOC, setTool, getTools, commit, undo, openSheet, zoomExtents, setView, setSelection };
+window.SKAPP = { V, DOC, setTool, getTools, commit, undo, openSheet, zoomExtents, setView, setSelection, loadTemplate, showHome, clearWorld };
 import('./features.js').then(m => { window.SKAPP.GEO = m.GEO; });

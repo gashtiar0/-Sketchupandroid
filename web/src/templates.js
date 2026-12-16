@@ -1,0 +1,119 @@
+// Ready-made starter projects (templates)
+import * as THREE from 'three';
+import { Solid, boxSolid, addPolygon, pushPull, faceNormal } from './model.js';
+import { V, makeSolidObject } from './viewer.js';
+import { LIBRARY } from './library.js';
+import { createDyn, regen } from './dynamic.js';
+import { startShape } from './sculpt.js';
+
+const paint = (s, m) => { s.faces.forEach(f => f.m = m); return s; };
+const lib = id => { for (const c of LIBRARY) for (const it of c.items) if (it.id === id) return it.make(); return null; };
+function put(o, x, z, rotY = 0, y = 0) { o.position.set(x, y, z); o.rotation.y = rotY; o.updateMatrix(); V.world.add(o); return o; }
+function grp(name, kids) { const g = new THREE.Group(); g.userData = { kind: 'group', name, tag: V.currentTag }; kids.forEach(k => g.add(k)); V.world.add(g); return g; }
+
+// wall from (x0,z0) to (x1,z1) (axis aligned), thickness t, height h; openings: [{at, w, h, sill, door, win}]
+export function wall(x0, z0, x1, z1, t = 0.2, h = 3, openings = [], mat = 'plaster') {
+  const L = Math.hypot(x1 - x0, z1 - z0);
+  const s = paint(boxSolid(L, h, t, 0, 0, 0), mat);
+  for (const op of openings) {
+    const fi = s.faces.findIndex(f => faceNormal(s, f).z > 0.9);
+    if (fi < 0) break;
+    const y0 = op.sill || 0, y1 = Math.min(h - 0.001, y0 + op.h);
+    const ids = addPolygon(s, [new THREE.Vector3(op.at, y0, t), new THREE.Vector3(op.at + op.w, y0, t), new THREE.Vector3(op.at + op.w, y1, t), new THREE.Vector3(op.at, y1, t)], new THREE.Vector3(0, 0, 1));
+    if (ids.length) pushPull(s, ids[0], -t);
+  }
+  const o = makeSolidObject(s, 'دیوار');
+  const ang = Math.atan2(-(z1 - z0), x1 - x0);
+  o.position.set(x0, 0, z0); o.rotation.y = ang; o.updateMatrix();
+  V.world.add(o);
+  const u = new THREE.Vector3(Math.cos(ang), 0, -Math.sin(ang)), n = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang));
+  for (const op of openings) {
+    if (!op.door && !op.win) continue;
+    const c = createDyn(op.door ? 'door' : 'window'); const P = c.userData.dyn.p;
+    if (op.door) { P.w = op.w - 0.12; P.h = op.h - 0.07; } else { P.w = op.w; P.h = op.h; }
+    regen(c);
+    const base = new THREE.Vector3(x0, op.door ? 0 : (op.sill || 0), z0).addScaledVector(u, op.at).addScaledVector(n, t / 2 - 0.06);
+    c.position.copy(base); c.rotation.y = ang; c.updateMatrix(); V.world.add(c);
+  }
+  return o;
+}
+function floor(x, z, w, d, mat = 'parquet', y = -0.15, th = 0.15) { V.world.add(makeSolidObject(paint(boxSolid(w, th, d, x, y, z), mat), 'زەوی ژوور')); }
+function room(W, D, H, opts) {
+  const t = 0.2;
+  floor(-t, -t, W + 2 * t, D + 2 * t, opts.floor || 'parquet');
+  wall(-t, -t, W + t, -t, t, H, opts.back || [], opts.wall);
+  wall(W + t, D + t, -t, D + t, t, H, opts.front || [], opts.wall);
+  wall(-t, D, -t, 0, t, H, opts.left || [], opts.wall);
+  wall(W + t, 0, W + t, D, t, H, opts.right || [], opts.wall);
+}
+
+export const TEMPLATES = [
+  { id: 'empty', name: 'پڕۆژەی بەتاڵ', desc: 'دەست پێبکە لە سفرەوە', build() { } },
+  {
+    id: 'living', view: 'high', name: 'ژووری دانیشتن', desc: '5×4 م — قەنەفە، تەلەفزیۆن، پەنجەرە', build() {
+      room(5, 4, 3, { back: [{ at: 1.9, w: 1.6, h: 1.3, sill: 0.9, win: 1 }], front: [{ at: 0.6, w: 1.0, h: 2.15, door: 1 }] });
+      put(lib('sofa'), 1.5, 2.9, Math.PI); put(lib('tv'), 1.7, 0.1, 0); put(lib('roundtable'), 2.5, 2.0); put(lib('lamp'), 4.5, 3.5); put(lib('shelf'), 4.6, 0.6, -Math.PI / 2);
+    },
+  },
+  {
+    id: 'bedroom', view: 'high', name: 'ژووری نووستن', desc: '4×4 م — جێگا، دۆڵاب، پەنجەرە', build() {
+      room(4, 4, 3, { right: [{ at: 1.2, w: 1.4, h: 1.3, sill: 0.9, win: 1 }], front: [{ at: 2.9, w: 1.0, h: 2.15, door: 1 }], floor: 'wood' });
+      put(lib('bed'), 1.2, 0.15); put(lib('wardrobe'), 0.1, 3.3, 0); put(lib('lamp'), 3.4, 0.5);
+    },
+  },
+  {
+    id: 'kitchen', view: 'high', name: 'چێشتخانە', desc: '4×3.5 م — دۆڵاب، مێز و کورسی', build() {
+      room(4, 3.5, 3, { back: [{ at: 1.6, w: 1.0, h: 1.0, sill: 1.2, win: 1 }], front: [{ at: 0.4, w: 1.0, h: 2.15, door: 1 }], floor: 'tile' });
+      put(lib('kitchen'), 0.4, 0.05); const t = put(createDyn('table'), 1.2, 1.9); void t;
+      [[1.4, 1.4, 0], [2.2, 1.4, 0], [1.4, 3.1, Math.PI], [2.2, 3.1, Math.PI]].forEach(([x, z, r]) => put(lib('chair'), x, z, r));
+    },
+  },
+  {
+    id: 'house', name: 'خانووی یەک نهۆم', desc: '10×8 م — 3 ژوور، سەربان، باخچە', build() {
+      const t = 0.25, H = 3.2, W = 10, D = 8;
+      floor(-t, -t, W + 2 * t, D + 2 * t, 'tile', -0.3, 0.3);
+      wall(-t, -t, W + t, -t, t, H, [{ at: 1.5, w: 1.4, h: 1.3, sill: 1, win: 1 }, { at: 6.5, w: 1.4, h: 1.3, sill: 1, win: 1 }], 'brick');
+      wall(W + t, D + t, -t, D + t, t, H, [{ at: 1.5, w: 1.6, h: 1.4, sill: 0.9, win: 1 }, { at: 4.6, w: 1.1, h: 2.2, door: 1 }, { at: 7.4, w: 1.6, h: 1.4, sill: 0.9, win: 1 }], 'brick');
+      wall(-t, D, -t, 0, t, H, [{ at: 3.3, w: 1.2, h: 1.3, sill: 1, win: 1 }], 'brick');
+      wall(W + t, 0, W + t, D, t, H, [{ at: 3.0, w: 1.2, h: 1.3, sill: 1, win: 1 }], 'brick');
+      wall(4, 0, 4, 4.5, 0.15, H, [{ at: 3.2, w: 0.95, h: 2.1, door: 1 }], 'plaster');
+      wall(0, 4.5, 4, 4.5, 0.15, H, [{ at: 1.5, w: 0.95, h: 2.1, door: 1 }], 'plaster');
+      // roof
+      const s = new Solid(); const ov = 0.5, x0 = -t - ov, x1 = W + t + ov, z0 = -t - ov, z1 = D + t + ov;
+      const ids = addPolygon(s, [new THREE.Vector3(x0, H, z1), new THREE.Vector3(x1, H, z1), new THREE.Vector3((x0 + x1) / 2, H + 2.2, z1)], new THREE.Vector3(0, 0, 1));
+      pushPull(s, ids[0], -(z1 - z0)); V.world.add(makeSolidObject(paint(s, 'roof'), 'سەربان'));
+      put(lib('sofa'), 6.5, 6.6, Math.PI); put(lib('bed'), 1.0, 0.4); put(lib('tv'), 6.8, 0.25); put(lib('wardrobe'), 0.2, 3.7, 0); put(lib('roundtable'), 7.5, 4.5);
+      // garden
+      const g = makeSolidObject(paint(boxSolid(26, 0.05, 22, -8, -0.35, -7), 'grass'), 'باخچە'); V.world.add(g);
+      put(lib('tree'), -4, 12); put(lib('tree'), 14, 3); put(lib('pine'), -5, -3); put(lib('car'), 12, 10, -Math.PI / 2); put(lib('person'), 5, 10.5);
+      put(lib('bush'), 2, 10); put(lib('bush'), 8, 10);
+    },
+  },
+  {
+    id: 'garden', name: 'باخچە و مەلەوانگە', desc: 'چیمەن، مەلەوانگە، درەخت، کورسی', build() {
+      V.world.add(makeSolidObject(paint(boxSolid(24, 0.05, 18, -12, -0.05, -9), 'grass'), 'چیمەن'));
+      put(lib('pool'), -4, -2); put(lib('bench'), -3, 4); put(lib('bench'), 2, 4);
+      [[-9, -6], [-8, 5], [8, -6], [9, 6], [0, -7]].forEach(([x, z]) => put(lib('tree'), x, z));
+      put(lib('pine'), 10, 0); put(lib('streetlight'), 6, 3); put(lib('person'), 0, 2);
+      const f = createDyn('fence'); f.userData.dyn.p.len = 10; regen(f); put(f, -5, 8.5);
+    },
+  },
+  {
+    id: 'office', view: 'high', name: 'نووسینگە', desc: '6×5 م — مێز، کورسی، ڕەفە', build() {
+      room(6, 5, 3, { back: [{ at: 0.8, w: 1.6, h: 1.4, sill: 0.9, win: 1 }, { at: 3.6, w: 1.6, h: 1.4, sill: 0.9, win: 1 }], front: [{ at: 0.4, w: 1.0, h: 2.15, door: 1 }], floor: 'concrete', wall: 'white' });
+      for (let i = 0; i < 3; i++) { const t = createDyn('table'); Object.assign(t.userData.dyn.p, { w: 1.4, d: 0.7 }); regen(t); put(t, 0.5 + i * 1.9, 1.2); put(lib('chair'), 0.95 + i * 1.9, 2.2, Math.PI); }
+      put(lib('shelf'), 0.2, 4.6, 0); put(lib('shelf'), 1.3, 4.6, 0); put(lib('sofa'), 3.2, 3.8);
+    },
+  },
+  {
+    id: 'stand', name: 'ستاندی مۆبایل (پرێنت)', desc: 'نموونەی پرێنتی 3D — داخراو', build() {
+      const pts = [[0, 0], [0.09, 0], [0.09, 0.006], [0.02, 0.006], [0.02, 0.016], [0.026, 0.016], [0.026, 0.009], [0.075, 0.009], [0.035, 0.085], [0.029, 0.082], [0.066, 0.012], [0.012, 0.012], [0.012, 0.006], [0, 0.006]];
+      const s = new Solid(); const ids = addPolygon(s, pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), new THREE.Vector3(0, 0, 1)); pushPull(s, ids[0], 0.07);
+      V.world.add(makeSolidObject(paint(s, 'orange'), 'ستاندی مۆبایل'));
+      V.unitsHint = 'mm';
+    },
+  },
+  {
+    id: 'sculpt', name: 'پەیکەرتاشی', desc: 'دەستپێکردن بە سەری پەیکەر', build() { const o = startShape('head'); V.world.add(o); V.sculptTarget = o; V.afterTemplateTool = 'sculpt'; },
+  },
+];
