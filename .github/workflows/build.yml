@@ -1,0 +1,44 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build web app
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk Skechup-v1.0.${{ github.run_number }}.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Skechup-APK
+          path: Skechup-v1.0.${{ github.run_number }}.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Skechup v1.0.${{ github.run_number }}
+          files: Skechup-v1.0.${{ github.run_number }}.apk
+          body: |
+            ئەپی Skechup — بەرنامەی دیزاینی سێ ڕەهەندی بە کوردی
+            دروستکراوە لەلایەن گەشتیار یوسف و تیمی پرۆفیسۆر

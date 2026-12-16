@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b2a3a">
+<title>Skechup</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash"><div class="logo">Skechup</div><div>گەشتیار یوسف و تیمی پرۆفیسۆر</div></div>
+<div id="app">
+  <header id="top">
+    <button id="btnMenu" class="ib" title="لیست"></button>
+    <div id="title">پڕۆژەی نوێ</div>
+    <button id="btnLib" class="ib" title="کتێبخانە"></button>
+    <button id="btnMat" class="ib" title="ماتریاڵ"></button>
+    <button id="btnViews" class="ib" title="دیمەن"></button>
+    <button id="btnUndo" class="ib" title="گەڕانەوە"></button>
+    <button id="btnRedo" class="ib" title="دووبارە"></button>
+  </header>
+  <div id="viewsMenu"></div>
+  <main id="main">
+    <nav id="tools"></nav>
+    <div id="view"></div>
+  </main>
+  <div id="selbar"></div>
+  <footer id="bottom">
+    <div id="options"></div>
+    <div id="hintrow"><div id="hint"></div><div id="selinfo"></div></div>
+    <div id="vcb"><span id="vcbLabel">پێوانە</span><input id="vcbIn" dir="ltr" inputmode="text" autocomplete="off" placeholder="0"><button id="vcbOk"></button></div>
+  </footer>
+  <section id="sheet"></section>
+  <div id="toast"></div>
+  <div id="snap"></div>
+  <div id="selbox"></div>
+  <div id="modal"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

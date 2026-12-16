@@ -1,0 +1,20 @@
+{
+  "name": "skechup-web",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=chrome80 --alias:three/addons=three/examples/jsm --outfile=../app/src/main/assets/www/app.js && cp www/index.html www/style.css ../app/src/main/assets/www/"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "jspdf": "^4.2.1",
+    "polygon-clipping": "^0.15.7",
+    "three": "^0.187.0",
+    "three-bvh-csg": "^0.0.19",
+    "three-mesh-bvh": "^0.10.1"
+  },
+  "private": true,
+  "type": "module"
+}
