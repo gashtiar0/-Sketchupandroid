@@ -38,6 +38,7 @@ function exportScene(includeEdges = false) {
     const mesh = new THREE.Mesh(g, mats); mesh.name = o.userData.name || 'object'; root.add(mesh);
   });
   V.world.traverse(o => {
+    if (o.userData?.kind === 'model' && isVisibleObj(o)) { o.updateMatrixWorld(true); o.traverse(m => { if (m.isMesh) { const g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld); root.add(new THREE.Mesh(g, m.material)); } }); return; }
     if (o.userData?.kind !== 'sculpt' || !isVisibleObj(o)) return;
     const m = o.children.find(c => c.userData.isSculpt); const g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld);
     const mesh = new THREE.Mesh(g, m.material.clone()); mesh.name = o.userData.name || 'sculpt'; root.add(mesh);

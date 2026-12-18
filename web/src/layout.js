@@ -19,7 +19,7 @@ export function withCleanScene(fn) {
   }
 }
 // render a view into an image of given pixel size
-function renderView(kind, wpx, hpx, box, scaleDen, pxPerMm, styleMode) {
+export function renderView(kind, wpx, hpx, box, scaleDen, pxPerMm, styleMode) {
   const { renderer, scene } = V;
   V.style.mode = styleMode; V.style.edges = true; V.style.xray = false; V.style.shadows = false; applyStyle();
   renderer.setPixelRatio(1); renderer.setSize(wpx, hpx, false);
@@ -48,7 +48,7 @@ function renderView(kind, wpx, hpx, box, scaleDen, pxPerMm, styleMode) {
   cv.getContext('2d').drawImage(renderer.domElement, 0, 0, wpx, hpx);
   return { canvas: cv, cam };
 }
-function pickScale(box, kinds, vw, vh, pxPerMm) {
+export function pickScale(box, kinds, vw, vh, pxPerMm) {
   const sz = box.getSize(new THREE.Vector3());
   const need = { top: [sz.x, sz.z], front: [sz.x, sz.y], right: [sz.z, sz.y], left: [sz.z, sz.y], back: [sz.x, sz.y] };
   let s = SCALES[SCALES.length - 1];
@@ -58,7 +58,7 @@ function pickScale(box, kinds, vw, vh, pxPerMm) {
   }
   return s;
 }
-function proj(p, cam, w, h) { const v = p.clone().project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
+export function proj(p, cam, w, h) { const v = p.clone().project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
 export function dimLine(g, a, b, off, text, sc) {
   const [ax, ay] = a, [bx, by] = b; const dx = bx - ax, dy = by - ay; const L = Math.hypot(dx, dy); if (L < 4) return;
   const nx = -dy / L * off, ny = dx / L * off;

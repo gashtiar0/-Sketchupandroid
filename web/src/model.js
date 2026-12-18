@@ -451,3 +451,15 @@ export function mirrorSolid(s, axis) {
 }
 
 export function solidBounds(s) { const b = new THREE.Box3(); s.verts.forEach(v => b.expandByPoint(v)); return b; }
+
+// extrude 2D regions (x,z multipolygon, polygon-clipping format) on the ground up to a height
+export function extrudeRegions(mp, height, mat = null, y0 = 0) {
+  const s = new Solid(); const n = new THREE.Vector3(0, 1, 0); const B = planeBasis(n); const vi = vertIndex(s);
+  // basis for +y: u=(0,0,1) v=(1,0,0) -> 2D coords are (z, x)
+  const conv = mp.map(poly => poly.map(ring => ring.map(([x, z]) => [z, x])));
+  const faces = mpToFaces(s, conv, B, y0, n, mat, vi);
+  const start = s.faces.length; s.faces.push(...faces);
+  for (let i = start; i < s.faces.length && i < start + faces.length; i++) pushPull(s, i, height);
+  return s;
+}
+export { pc as polyClip };

@@ -86,6 +86,8 @@ const P = {
   car: 'M3 16V12l2-5h14l2 5v4zM3 16v2h3v-2M18 16v2h3v-2M7 13h.01M17 13h.01',
   rock: 'M3 18l3-7 4-3 5 1 4 4 2 5zM10 8l1 5 4 1M6 11l4 2',
   freehand: 'M3 17c3-6 5-9 7-6s1 7 4 5 4-8 7-7M15 4l5 5-9 9H6v-5z',
+  search: 'M11 4a7 7 0 1 0 0.01 0zM16 16l5 5',
+  download: 'M12 3v12M7 10l5 5 5-5M4 19h16',
   sun: 'M12 8a4 4 0 1 0 0.01 0zM12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
 };
 export const icon = (n, size = 22) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n] || P.cube}"/></svg>`;

@@ -257,10 +257,11 @@ export function isVisibleObj(o) { while (o && o !== V.world) { if (!o.visible) r
 export function hitFaces(x, y, opt = {}) {
   const r = screenRay(x, y);
   const meshes = [];
-  V.world.traverse(o => { if ((o.userData?.isFaces || (opt.sculpt && o.userData?.isSculpt)) && isVisibleObj(o)) meshes.push(o); });
+  V.world.traverse(o => { if ((o.userData?.isFaces || (opt.sculpt && (o.userData?.isSculpt || o.userData?.isModel))) && isVisibleObj(o)) meshes.push(o); });
   const hits = r.intersectObjects(meshes, false);
   for (const h of hits) {
     if (V.section && V.section.distanceToPoint(h.point) < 0) continue;
+    if (h.object.userData.isModel) { let t = h.object; while (t.parent && t.parent !== V.world) t = t.parent; return { obj: t, sculpt: true, model: true, point: h.point.clone(), normal: (h.face?.normal || new THREE.Vector3(0, 1, 0)).clone().transformDirection(h.object.matrixWorld), dist: h.distance }; }
     if (h.object.userData.isSculpt) return { obj: h.object.parent, sculpt: true, point: h.point.clone(), normal: h.face.normal.clone().transformDirection(h.object.matrixWorld), dist: h.distance };
     const obj = h.object.parent;
     const fi = h.object.userData.triFace[h.faceIndex];

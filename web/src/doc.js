@@ -4,6 +4,7 @@ import { V, makeSolidObject, makeLabel, applyStyle, refreshSelectionLook } from 
 import { Solid } from './model.js';
 import { customMaterials } from './materials.js';
 import { serSculpt, deserSculpt } from './sculpt.js';
+import { makeModelObject } from './online.js';
 
 export const DOC = {
   name: 'پڕۆژەی نوێ',
@@ -50,6 +51,7 @@ function ser(o) {
   if (u.kroom) j.kr = 1;
   if (u.kind === 'solid') j.s = u.solid.toJSON();
   else if (u.kind === 'sculpt') j.sc = serSculpt(o);
+  else if (u.kind === 'model') j.ref = u.ref;
   else { j.c = o.children.filter(c => c.userData?.kind).map(ser); if (u.comp) j.comp = u.comp; if (u.dyn) j.dyn = u.dyn; if (u.pivot) j.pv = 1; }
   return j;
 }
@@ -57,6 +59,7 @@ export function deser(j) {
   let o;
   if (j.k === 'solid') o = makeSolidObject(Solid.fromJSON(j.s), j.n);
   else if (j.k === 'sculpt') o = deserSculpt(j.sc, j.n);
+  else if (j.k === 'model') o = makeModelObject(j.ref, j.n);
   else { o = new THREE.Group(); o.userData = { kind: 'group', name: j.n, comp: j.comp }; if (j.dyn) o.userData.dyn = JSON.parse(JSON.stringify(j.dyn)); if (j.pv) o.userData.pivot = true; (j.c || []).forEach(c => o.add(deser(c))); }
   o.userData.tag = j.t || 'بێ تاگ';
   o.matrix.fromArray(j.mx); o.matrix.decompose(o.position, o.quaternion, o.scale);

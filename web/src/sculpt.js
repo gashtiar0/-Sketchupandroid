@@ -98,7 +98,7 @@ let st = null;
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 function hitSculpt(c, obj) {
   const h = hitFaces(c.x, c.y, { sculpt: true });
-  if (!h || !h.sculpt || (obj && h.obj !== obj)) return null;
+  if (!h || !h.sculpt || h.model || (obj && h.obj !== obj)) return null;
   return h;
 }
 function apply(mesh, pW, nW, pressure = 1) {

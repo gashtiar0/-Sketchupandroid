@@ -238,3 +238,4 @@ ul{padding-inline-start:20px;font-size:14px;line-height:1.9}
 .kswatch small{font-size:11px;color:#445;white-space:nowrap}
 .kswatch button.on{border-color:var(--acc)}
 .kcard span{background:#1e88ff!important}
+.searchrow{display:flex;gap:8px}.searchrow input{flex:1;min-width:0;border:1px solid #d3dbe4;border-radius:12px;padding:10px;font-size:15px}.searchrow .btn{display:flex;align-items:center;justify-content:center;width:52px}
