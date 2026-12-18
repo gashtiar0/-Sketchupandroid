@@ -7,7 +7,7 @@ import { DOC, fmt } from './doc.js';
 const PAPER = { A4: [297, 210], A3: [420, 297], A2: [594, 420] };
 const SCALES = [1, 2, 5, 10, 20, 25, 50, 75, 100, 200, 250, 500, 1000, 2000];
 
-function withCleanScene(fn) {
+export function withCleanScene(fn) {
   const { renderer, scene } = V;
   const saved = { bg: scene.background, style: { ...V.style }, vis: [V.grid.visible, V.axes.visible, V.overlay.visible, V.ground.visible], gz: V.gizmo?.visible, cast: V.sun.castShadow, pr: renderer.getPixelRatio(), size: renderer.getSize(new THREE.Vector2()), cam: V.camera };
   scene.background = new THREE.Color(0xffffff);
@@ -59,7 +59,7 @@ function pickScale(box, kinds, vw, vh, pxPerMm) {
   return s;
 }
 function proj(p, cam, w, h) { const v = p.clone().project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
-function dimLine(g, a, b, off, text, sc) {
+export function dimLine(g, a, b, off, text, sc) {
   const [ax, ay] = a, [bx, by] = b; const dx = bx - ax, dy = by - ay; const L = Math.hypot(dx, dy); if (L < 4) return;
   const nx = -dy / L * off, ny = dx / L * off;
   g.save(); g.strokeStyle = '#0d47a1'; g.fillStyle = '#0d47a1'; g.lineWidth = 1.2 * sc;

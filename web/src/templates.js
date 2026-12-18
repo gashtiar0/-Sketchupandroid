@@ -8,6 +8,7 @@ import { startShape } from './sculpt.js';
 import { rockSolid } from './library.js';
 import { terrainGrid } from './features.js';
 import { offsetFace } from './model.js';
+import { generateKitchen } from './kitchen.js';
 
 const paint = (s, m) => { s.faces.forEach(f => f.m = m); return s; };
 const ALIAS = { tv: 'tvunit', lamp: 'floorlamp', kitchen: 'counter', roundtable: 'coffeetable' };
@@ -52,6 +53,10 @@ function room(W, D, H, opts) {
 }
 
 export const TEMPLATES = [
+  { id: 'kitL', cat: 'kitchen', view: 'high', name: 'چێشتخانەی L — سپی', desc: '3.6 × 2.6 م، چوارچێوەدار', build() { generateKitchen({ layout: 'L', A: 3.6, B: 2.6, wallCabs: true, upper: false, tall: true, room: true, door: 'shaker', color: 'white', handle: 'bar', top: 'marble', splash: 'oak' }); } },
+  { id: 'kitU', cat: 'kitchen', view: 'high', name: 'چێشتخانەی U — گوێز', desc: '4.2 × 2.8 م، کابینەی سەقف', build() { generateKitchen({ layout: 'U', A: 4.2, B: 2.8, C: 2.8, wallCabs: true, upper: true, tall: true, room: true, door: 'flat', color: 'walnut', handle: 'none', top: 'granite', splash: 'white' }); } },
+  { id: 'kitI', cat: 'kitchen', view: 'high', name: 'چێشتخانەی ڕاست — کلاسیک', desc: '4 م، دەرگای کەوانەیی', build() { generateKitchen({ layout: 'I', A: 4.0, wallCabs: true, upper: false, tall: true, room: true, door: 'classic', color: 'cream', handle: 'knob', top: 'marble', splash: 'tile' }); } },
+  { id: 'kitG', cat: 'kitchen', view: 'high', name: 'چێشتخانەی دوو ڕیز — شین', desc: '3.6 م، دوو ڕیزی بەرامبەر', build() { generateKitchen({ layout: 'G', A: 3.6, gap: 1.2, wallCabs: true, upper: false, tall: true, room: true, door: 'shaker', color: 'navy', handle: 'bar', top: 'white', splash: 'marble' }); } },
   { id: 'empty', cat: '', name: 'پڕۆژەی بەتاڵ', desc: 'دەست پێبکە لە سفرەوە', build() { } },
   {
     id: 'living', cat: 'room', view: 'high', name: 'ژووری دانیشتن', desc: '5×4 م — قەنەفە، تەلەفزیۆن، پەنجەرە', build() {
@@ -153,4 +158,4 @@ export const TEMPLATES = [
     id: 'sculpt2', cat: 'sculpt', name: 'گڵی خڕ', desc: 'گۆیەک بۆ دروستکردنی هەر شتێک', build() { const o = startShape('sphere'); V.world.add(o); V.sculptTarget = o; V.afterTemplateTool = 'sculpt'; },
   },
 ];
-export const TEMPLATE_CATS = [['room', 'خانوو و ژوور', 'home'], ['nature', 'باخچە و سروشت', 'tree'], ['sculpt', 'پەیکەر', 'sculpt'], ['print', 'پرێنتی 3D', 'print']];
+export const TEMPLATE_CATS = [['kitchen', 'چێشتخانە', 'wardrobe'], ['room', 'خانوو و ژوور', 'home'], ['nature', 'باخچە و سروشت', 'tree'], ['sculpt', 'پەیکەر', 'sculpt'], ['print', 'پرێنتی 3D', 'print']];

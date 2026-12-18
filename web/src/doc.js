@@ -47,6 +47,7 @@ function ser(o) {
   const j = { k: u.kind, n: u.name || '', t: u.tag, mx: o.matrix.toArray().map(x => Math.round(x * 1e6) / 1e6) };
   const vis = u._wasVisible !== undefined ? u._wasVisible : o.visible;
   if (!vis) j.hid = 1;
+  if (u.kroom) j.kr = 1;
   if (u.kind === 'solid') j.s = u.solid.toJSON();
   else if (u.kind === 'sculpt') j.sc = serSculpt(o);
   else { j.c = o.children.filter(c => c.userData?.kind).map(ser); if (u.comp) j.comp = u.comp; if (u.dyn) j.dyn = u.dyn; if (u.pivot) j.pv = 1; }
@@ -60,6 +61,7 @@ export function deser(j) {
   o.userData.tag = j.t || 'بێ تاگ';
   o.matrix.fromArray(j.mx); o.matrix.decompose(o.position, o.quaternion, o.scale);
   if (j.hid) o.visible = false;
+  if (j.kr) o.userData.kroom = true;
   return o;
 }
 export const serObject = ser;
@@ -68,7 +70,7 @@ export function serialize() {
     app: 'Skechup', version: 1, name: DOC.name,
     objects: V.world.children.filter(c => c.userData?.kind).map(ser),
     tags: DOC.tags, scenes: DOC.scenes, settings: DOC.settings, components: DOC.components,
-    dims: DOC.dims, texts: DOC.texts, materials: customMaterials,
+    dims: DOC.dims, texts: DOC.texts, materials: customMaterials, kitchen: DOC.kitchen || null,
     style: V.style, shadow: V.shadow,
   };
 }
@@ -79,7 +81,7 @@ export function deserialize(j, keepUndo = false) {
   DOC.scenes = j.scenes || [];
   Object.assign(DOC.settings, j.settings || {});
   DOC.components = j.components || {};
-  DOC.dims = j.dims || []; DOC.texts = j.texts || [];
+  DOC.dims = j.dims || []; DOC.texts = j.texts || []; DOC.kitchen = j.kitchen || null;
   if (j.materials) { customMaterials.length = 0; customMaterials.push(...j.materials); }
   if (j.style) Object.assign(V.style, j.style);
   if (j.shadow) Object.assign(V.shadow, j.shadow);

@@ -185,7 +185,7 @@ export function refreshSelectionLook() {
 
 // ---- styles ----
 const xrayCache = new WeakMap();
-const monoMat = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+const monoMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
 export function applyStyleTo(obj) {
   const st = V.style;
   obj.children.forEach(c => {

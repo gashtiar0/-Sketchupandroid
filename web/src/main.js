@@ -13,6 +13,7 @@ import { commands, listExtensions, setEnabled, installExtension, removeExtension
 import { solidToGeometry, geometryToSolid, mirrorSolid, solidBounds, faceArea } from './model.js';
 import { icon } from './icons.js';
 import { TEMPLATES, TEMPLATE_CATS } from './templates.js';
+import { MODULES, DOOR_STYLES, HANDLES, COLORS, TOPS, makeCabinet, generateKitchen, packRuns, restyleAll, appendModule, cutList, cutListCSV, kitchenSheets, clearKitchen, isCab, allCabs } from './kitchen.js';
 import { SC, sculptTool, startShape, solidToSculpt, subdivideObject, setSculptColor } from './sculpt.js';
 import { DYN, isDyn, regen, interact } from './dynamic.js';
 import { inspectSolid, repairSolid, solidVolume, buildReport, terrainGrid, terrainFromContours, smooveTool, SB, geoTerrain, setMatchPhoto, imagePlane, imageToShape } from './features.js';
@@ -124,7 +125,7 @@ const MENU = [
   ['پڕۆژە', [['home', 'سەرەکی و نموونەکان', 'home'], ['file', 'فایل — پاشەکەوت و کردنەوە', 'file'], ['export', 'هاوردە و هەناردە', 'export']]],
   ['مۆدێل', [['library', 'کتێبخانەی مۆدێل', 'library'], ['materials', 'ماتریاڵەکان', 'materials'], ['tags', 'تاگەکان (Layers)', 'layers'], ['scenes', 'دیمەنەکان و ڤیدیۆ', 'scenes'], ['info', 'زانیاری مۆدێل', 'info']]],
   ['پیشاندان', [['style', 'شێوازی پیشاندان', 'style'], ['shadows', 'سێبەری خۆر', 'sun'], ['photo', 'Match Photo', 'photo']]],
-  ['ئامرازی تایبەت', [['images', 'وێنە بۆ مۆدێل', 'photo'], ['sandbox', 'زەوی و نەخشە', 'smoove'], ['sculpt', 'پەیکەرتاشی', 'sculpt'], ['print', 'پرێنتی 3D', 'print'], ['ext', 'پێوەکراوەکان', 'ext']]],
+  ['ئامرازی تایبەت', [['kitchen', 'دیزاینەری چێشتخانە', 'wardrobe'], ['images', 'وێنە بۆ مۆدێل', 'photo'], ['sandbox', 'زەوی و نەخشە', 'smoove'], ['sculpt', 'پەیکەرتاشی', 'sculpt'], ['print', 'پرێنتی 3D', 'print'], ['ext', 'پێوەکراوەکان', 'ext']]],
   ['دەرچوون', [['layout', 'LayOut — نەخشەی PDF', 'layout'], ['render', 'ڕێندەری واقیعی', 'render'], ['report', 'ڕاپۆرتی کەرەستە', 'report']]],
   ['', [['settings', 'ڕێکخستن', 'settings'], ['about', 'دەربارە', 'infoc']]],
 ];
@@ -149,9 +150,10 @@ function showHome(v) {
     h('div', { class: 'hhead' }, h('div', { class: 'logo' }, h('span', { html: icon('cube', 40) }), h('div', {}, h('b', {}, 'Skechup'), h('small', {}, 'دیزاینی سێ ڕەهەندی بە کوردی'))),
       V.world.children.some(c => c.userData?.kind) ? h('button', { class: 'btn pri', onclick: () => showHome(false) }, 'بەردەوامبوون لە پڕۆژە ←') : null),
     h('button', { class: 'newcard', onclick: () => loadTemplate('empty') }, h('span', { html: icon('plus', 30) }), h('div', {}, h('b', {}, 'پڕۆژەی بەتاڵ'), h('small', {}, 'دەست پێبکە لە سفرەوە'))),
+    h('button', { class: 'newcard kcard', onclick: () => { showHome(false); if (!V.world.children.some(c => c.userData?.kind)) { DOC.name = 'چێشتخانەی نوێ'; $('#title').textContent = DOC.name; } openSheet('kitchen'); } }, h('span', { html: icon('wardrobe', 30) }), h('div', {}, h('b', {}, 'دیزاینەری چێشتخانە'), h('small', {}, 'چێشتخانەی تەواو + نەخشەی پێوانە بۆ وەرشە + لیستی بڕین'))),
     h('h3', {}, 'نموونە ئامادەکراوەکان'),
-    h('div', { class: 'ctabs dark' }, TEMPLATE_CATS.map(([k, n, ic]) => h('button', { class: k === (UI.tplCat || 'room') ? 'on' : '', onclick: () => { UI.tplCat = k; showHome(true); } }, h('span', { html: icon(ic, 18) }), n))),
-    h('div', { class: 'tgrid' }, TEMPLATES.filter(t => t.cat === (UI.tplCat || 'room')).map(t => h('button', { class: 'tcard', onclick: () => loadTemplate(t.id) },
+    h('div', { class: 'ctabs dark' }, TEMPLATE_CATS.map(([k, n, ic]) => h('button', { class: k === (UI.tplCat || 'kitchen') ? 'on' : '', onclick: () => { UI.tplCat = k; showHome(true); } }, h('span', { html: icon(ic, 18) }), n))),
+    h('div', { class: 'tgrid' }, TEMPLATES.filter(t => t.cat === (UI.tplCat || 'kitchen')).map(t => h('button', { class: 'tcard', onclick: () => loadTemplate(t.id) },
       h('div', { class: 'thumb', style: `background-image:url(thumbs/${t.id}.jpg)` }), h('b', {}, t.name), h('small', {}, t.desc)))),
     h('h3', {}, 'پڕۆژەکانم'),
     saves.length ? h('div', { class: 'list' }, saves.map(sv => h('button', { class: 'item', onclick: () => { openNamed(sv.key); showHome(false); } }, h('span', { html: icon('file', 20) }), h('span', { class: 'grow' }, sv.name), h('small', {}, new Date(sv.t).toLocaleDateString('en-GB'))))) : h('p', { class: 'muted' }, 'هێشتا هیچ پڕۆژەیەکت پاشەکەوت نەکردووە — لە لیستی ☰ «فایل» پاشەکەوتی بکە'),
@@ -246,7 +248,7 @@ function refreshSelectionBar() {
 async function editDyn(g) {
   const d = DYN[g.userData.dyn.type]; const p = g.userData.dyn.p;
   for (const k of Object.keys(d.labels)) { const r = await UI.prompt(d.labels[k] + ':', String(+p[k].toFixed(3))); if (r == null) return; const v = parseLen(r); if (!isNaN(v) && v > 0) p[k] = v; }
-  regen(g); commit(); refreshSelectionBar();
+  regen(g); if (isCab(g)) packRuns(); commit(); refreshSelectionBar();
 }
 async function chooseTag() {
   const names = DOC.tags.map(t => t.name);
@@ -341,7 +343,7 @@ let sheetOpen = null, lastSheet = null;
 const SHEETS = {
   file: ['فایل', 'file'], materials: ['ماتریاڵەکان', 'materials'], library: ['کتێبخانەی مۆدێل', 'library'], tags: ['تاگەکان', 'layers'], scenes: ['دیمەنەکان', 'scenes'], shadows: ['سێبەری خۆر', 'sun'],
   style: ['شێوازی پیشاندان', 'style'], sandbox: ['زەوی و نەخشە', 'smoove'], print: ['پرێنتی 3D', 'print'], sculpt: ['پەیکەرتاشی', 'sculpt'], photo: ['Match Photo', 'photo'], layout: ['LayOut', 'layout'],
-  images: ['وێنە بۆ مۆدێل', 'photo'], render: ['ڕێندەری واقیعی', 'render'], ext: ['پێوەکراوەکان', 'ext'], info: ['زانیاری', 'info'], settings: ['ڕێکخستن', 'settings'], about: ['دەربارە', 'infoc'],
+  kitchen: ['دیزاینەری چێشتخانە', 'wardrobe'], images: ['وێنە بۆ مۆدێل', 'photo'], render: ['ڕێندەری واقیعی', 'render'], ext: ['پێوەکراوەکان', 'ext'], info: ['زانیاری', 'info'], settings: ['ڕێکخستن', 'settings'], about: ['دەربارە', 'infoc'],
 };
 function openSheet(k) {
   sheetOpen = k; if (k) lastSheet = k;
@@ -518,6 +520,40 @@ const PANELS = {
     const cols = ['#cdb7a3', '#e0c8a8', '#9e9e9e', '#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad', '#ffffff', '#333333'];
     b.append(sec('ڕەنگی پەیکەر', h('div', { class: 'swatches' }, cols.map(c => h('button', { class: 'swatch', onclick: () => { if (V.sculptTarget) { setSculptColor(V.sculptTarget, c); commit(); } } }, h('i', { style: 'background:' + c }))))));
     b.append(sec('ڕێنمایی', h('ul', {}, h('li', {}, 'کێشان: زیادکردنی گڵ — «پێچەوانە» بۆ کەمکردنەوە'), h('li', {}, 'نەرمکردن: لابردنی ناڕێکی'), h('li', {}, 'ڕاکێشان: ڕاکێشانی بەشێک بۆ دروستکردنی دەست و قاچ'), h('li', {}, 'هاوشێوەیی X: هەر کارێک لە لایەک، لە لای تریش دەکرێت'), h('li', {}, 'دوو پەنجە: زووم و جوڵاندن'), h('li', {}, 'تەواو بوو؟ لە «پرێنتی 3D» وەک STL هەناردەی بکە'))));
+  },
+  kitchen(b) {
+    const o = UI.kopt ||= { layout: 'L', A: 3.6, B: 2.6, C: 2.4, gap: 1.2, wallCabs: true, upper: false, tall: true, room: true, door: 'shaker', color: 'white', handle: 'bar', top: 'marble', splash: null, wall: 'A' };
+    const chip = (on, label, fn, extra) => h('button', { class: 'kchip' + (on ? ' on' : ''), onclick: () => { fn(); renderSheet(); } }, extra || null, label);
+    const LAY = [['I', 'ڕاست', 'M3 6h18v4H3z'], ['L', 'L', 'M3 6h18v4H7v10H3z'], ['U', 'U', 'M3 6h18v14h-4V10H7v10H3z'], ['G', 'دوو ڕیز', 'M3 5h18v4H3zM3 15h18v4H3z']];
+    const num = (label, key) => field(label, h('input', { type: 'number', step: '0.05', dir: 'ltr', value: o[key], onchange: e => { o[key] = +normDigits(e.target.value) || o[key]; } }));
+    const tog = (label, key) => field(label, h('input', { type: 'checkbox', checked: o[key], onchange: e => o[key] = e.target.checked }));
+    b.append(h('div', { class: 'khero' }, h('b', {}, 'دیزاینی چێشتخانە لە چەند چرکەیەکدا'), h('small', {}, 'شێوە و پێوانەکان هەڵبژێرە ← دروستکردن ← نەخشەی پێوانە بۆ وەرشە و ڕێندەر بۆ کڕیار')));
+    b.append(sec('١. شێوەی چێشتخانە', h('div', { class: 'kgrid4' }, LAY.map(([k, n, d]) => chip(o.layout === k, n, () => o.layout = k, h('span', { html: `<svg viewBox="0 0 24 24" width="34" height="34"><path d="${d}" fill="currentColor"/></svg>` })))),
+      num('درێژی دیواری A (م)', 'A'), (o.layout === 'L' || o.layout === 'U') ? num('درێژی دیواری B (م)', 'B') : null, o.layout === 'U' ? num('درێژی دیواری C (م)', 'C') : null, o.layout === 'G' ? num('بۆشایی نێوان دوو ڕیز (م)', 'gap') : null,
+      tog('کابینەی دیوار', 'wallCabs'), tog('کابینەی سەرەوە تا سەقف', 'upper'), tog('کابینەی بەرز (سەلاجە، فڕن)', 'tall'), tog('دیوار و زەوی ژوور', 'room')));
+    b.append(sec('٢. شێوازی دەرگا و ڕەنگ',
+      h('div', { class: 'kgrid4' }, DOOR_STYLES.map(([k, n]) => chip(o.door === k, n, () => o.door = k, h('img', { src: 'thumbs/door/' + k + '.jpg', onerror: e => e.target.remove() })))),
+      h('div', { class: 'klabel' }, 'ڕەنگی کابینە'), h('div', { class: 'kswatch' }, COLORS.map(c => { const d = matById(c); return h('button', { class: o.color === c ? 'on' : '', title: d?.name, onclick: () => { o.color = c; renderSheet(); } }, h('i', { style: swatchStyle(d) }), h('small', {}, d?.name)); })),
+      h('div', { class: 'klabel' }, 'دەسک'), h('div', { class: 'kgrid3' }, HANDLES.map(([k, n]) => chip(o.handle === k, n, () => o.handle = k))),
+      h('div', { class: 'klabel' }, 'سەرەوەی کاونتەر'), h('div', { class: 'kswatch' }, TOPS.map(c => { const d = matById(c); return h('button', { class: o.top === c ? 'on' : '', onclick: () => { o.top = c; renderSheet(); } }, h('i', { style: swatchStyle(d) }), h('small', {}, d?.name)); })),
+      h('div', { class: 'klabel' }, 'دیواری نێوان کابینەکان (باکسپلاش)'), h('div', { class: 'kswatch' }, [null, 'walnut', 'oak', 'tile', 'marble', 'white'].map(c => { const d = c ? matById(c) : { name: 'هیچ', color: '#fff' }; return h('button', { class: o.splash === c ? 'on' : '', onclick: () => { o.splash = c; renderSheet(); } }, h('i', { style: swatchStyle(d) }), h('small', {}, d.name)); }))));
+    b.append(h('div', { class: 'grid2' },
+      btn('دروستکردنی چێشتخانە', async () => {
+        if (allCabs().length && !(await confirmBox('چێشتخانەی ئێستا دەسڕدرێتەوە و نوێیەک دروست دەکرێت. بەردەوام بیت؟'))) return;
+        clearKitchen(); generateKitchen(o); commit(); openSheet(null); setTool('select'); setTimeout(() => setView('high'), 30); UI.toast('چێشتخانە دروست کرا — ' + allCabs().length + ' کابینە');
+      }, 'pri'),
+      btn('گۆڕینی شێواز بۆ هەموو کابینەکان', () => { if (!allCabs().length) { UI.toast('هێشتا هیچ کابینەیەک نییە'); return; } restyleAll({ door: o.door, color: o.color, handle: o.handle, top: o.top, splash: o.splash }); commit(); UI.toast('شێوازەکە گۆڕدرا'); })));
+    const walls = DOC.kitchen?.walls || [];
+    b.append(sec('٣. زیادکردنی کابینە', walls.length ? h('div', { class: 'kgrid4' }, walls.map(w => chip(o.wall === w.id, w.name, () => o.wall = w.id))) : h('p', { class: 'muted' }, 'کابینەکە لە ناوەڕاستی دیمەندا دادەنرێت'),
+      h('p', { class: 'muted' }, 'دەست لە کابینەیەک بدە بۆ زیادکردنی بۆ کۆتایی دیوارەکە. بۆ گۆڕینی پانی: هەڵیبژێرە ← ⚙ ڕێکخستنی زیرەک.'),
+      ...[['base', 'کابینەی خوارەوە'], ['wall', 'کابینەی دیوار'], ['upper', 'کابینەی سەرەوە'], ['tall', 'کابینەی بەرز']].map(([cls, title]) => h('div', {}, h('div', { class: 'klabel' }, title), h('div', { class: 'libgrid' }, MODULES.filter(m => m.cls === cls).map(m => h('button', { class: 'libitem', onclick: () => { const c = appendModule(m.kind, o.wall); commit(); setSelection([c]); UI.toast('زیاد کرا: ' + m.name); } }, h('span', { class: 'li' }, h('img', { src: 'thumbs/cab/' + m.kind + '.jpg', loading: 'lazy', onerror: e => { e.target.parentNode.innerHTML = icon('wardrobe', 30); } })), m.name)))))));
+    b.append(sec('٤. بۆ وەرشە و کڕیار', h('div', { class: 'grid2' },
+      btn('نەخشەی پێوانە (PDF)', async () => { try { UI.toast('دروست دەکرێت...'); await new Promise(r => setTimeout(r, 50)); const r = kitchenSheets({ title: DOC.name }); const n = await saveFile((DOC.name || 'kitchen') + '_measurements.pdf', sheetsToPDF(r), 'application/pdf'); UI.toast('پاشەکەوت کرا: ' + n); } catch (e) { console.error(e); UI.toast(e.message); } }, 'pri'),
+      btn('لیستی بڕین (Excel)', async () => { const rows = cutList(); if (!rows.length) { UI.toast('هیچ کابینەیەک نییە'); return; } const n = await saveFile((DOC.name || 'kitchen') + '_cutlist.csv', cutListCSV(rows), 'text/csv'); UI.toast('پاشەکەوت کرا: ' + n); }),
+      btn('پیشاندانی نەخشەکان', () => { try { const r = kitchenSheets({ title: DOC.name }); const pv = b.querySelector('.kprev'); pv.innerHTML = ''; r.pages.forEach(c => { c.style.width = '100%'; pv.append(c); }); } catch (e) { UI.toast(e.message); } }),
+      btn('ڕێندەری واقیعی', () => openSheet('render')),
+      btn('ڕێکخستنەوەی ڕیزەکان', () => { packRuns(); commit(); UI.toast('کابینەکان ڕێکخرانەوە'); }),
+      btn('دیمەنی ناوەوە', () => setView('high'))), h('div', { class: 'preview kprev' })));
   },
   images(b) {
     const o = { w: 1, d: 0.1, thr: 60, side: 'white' };
@@ -734,5 +770,5 @@ applyStyle(); applyTags(); rebuildAnnotations(); refreshSelectionBar(); UI.refre
 buildDrawer(); renderPalette(); showHome(true);
 if (localStorage.getItem('sk_pen') != null) { UI.penAsked = true; UI.penMode = localStorage.getItem('sk_pen') === '1'; applyPenMode(); }
 setTimeout(() => $('#splash')?.remove(), 300);
-window.SKAPP = { LIBRARY, placeModel, V, DOC, setTool, getTools, commit, undo, openSheet, zoomExtents, setView, setSelection, loadTemplate, showHome, clearWorld };
+window.SKAPP = { kitchen: { makeCabinet, generateKitchen, kitchenSheets, cutList, MODULES, clearKitchen, allCabs }, LIBRARY, placeModel, V, DOC, setTool, getTools, commit, undo, openSheet, zoomExtents, setView, setSelection, loadTemplate, showHome, clearWorld };
 import('./features.js').then(m => { window.SKAPP.GEO = m.GEO; });
