@@ -164,6 +164,33 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void httpGet(final String id, final String url) {
+            new Thread(() -> {
+                String body; int code = 0;
+                try {
+                    String u = url;
+                    java.net.HttpURLConnection c = null;
+                    for (int i = 0; i < 6; i++) {
+                        c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+                        c.setInstanceFollowRedirects(false);
+                        c.setConnectTimeout(20000); c.setReadTimeout(30000);
+                        c.setRequestProperty("User-Agent", "Skechup-Android");
+                        code = c.getResponseCode();
+                        if (code >= 300 && code < 400 && c.getHeaderField("Location") != null) { u = new java.net.URL(new java.net.URL(u), c.getHeaderField("Location")).toString(); c.disconnect(); continue; }
+                        break;
+                    }
+                    java.io.InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192]; int n;
+                    if (in != null) while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                    body = bo.toString("UTF-8");
+                } catch (Exception e) { code = -1; body = String.valueOf(e); }
+                final String js = "window.__skHttp&&window.__skHttp(" + org.json.JSONObject.quote(id) + "," + code + "," + org.json.JSONObject.quote(body) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
+        @JavascriptInterface
         public String deviceId() {
             try {
                 String a = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);

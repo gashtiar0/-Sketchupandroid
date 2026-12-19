@@ -21,9 +21,21 @@ async function verifySig(lic, sig) {
     return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', await keyP, b64(sig), new TextEncoder().encode(lic));
   } catch (e) { console.warn(e); return false; }
 }
+const pend = {}; let seq = 0;
+window.__skHttp = (id, code, body) => { const p = pend[id]; if (!p) return; delete pend[id]; p(code, body); };
+function parse(body) {
+  try { return JSON.parse(body); } catch (e) { throw new Error('سێرڤەر وەڵامی هەڵەی دایەوە — لە Deploy دڵنیابە Who has access = Anyone بێت'); }
+}
 async function fetchJSON(url, ms = 9000) {
+  if (window.Android?.httpGet) {
+    return new Promise((res, rej) => {
+      const id = 'h' + (++seq); const t = setTimeout(() => { delete pend[id]; rej(new Error('timeout')); }, ms + 15000);
+      pend[id] = (code, body) => { clearTimeout(t); if (code < 0) return rej(new Error('net: ' + body)); try { res(parse(body)); } catch (e) { rej(e); } };
+      window.Android.httpGet(id, url);
+    });
+  }
   const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
-  try { const r = await fetch(url, { signal: c.signal, cache: 'no-store' }); return await r.json(); } finally { clearTimeout(t); }
+  try { const r = await fetch(url, { signal: c.signal, cache: 'no-store' }); return parse(await r.text()); } finally { clearTimeout(t); }
 }
 export async function loadConfig() {
   const cached = ls.get('sk_lcfg'); if (cached) { try { const j = JSON.parse(cached); if (j.server) LIC.cfg.server = j.server; if (j.bot) LIC.cfg.bot = j.bot; } catch (e) { } }
@@ -58,7 +70,8 @@ export async function activate(code) {
   if (!LIC.cfg.server) throw new Error('سێرڤەری چالاککردن ئامادە نییە');
   code = code.trim().toUpperCase().replace(/\s+/g, '');
   if (!/^SK-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) throw new Error('شێوەی کۆدەکە هەڵەیە (SK-XXXX-XXXX-XXXX)');
-  let j; try { j = await fetchJSON(`${LIC.cfg.server}?a=activate&code=${encodeURIComponent(code)}&dev=${encodeURIComponent(deviceId())}`, 20000); } catch (e) { throw new Error('پەیوەندی بە ئینتەرنێتەوە نییە — دووبارە هەوڵ بدەرەوە'); }
+  let j; try { j = await fetchJSON(`${LIC.cfg.server}?a=activate&code=${encodeURIComponent(code)}&dev=${encodeURIComponent(deviceId())}`, 25000); }
+  catch (e) { throw new Error(/^net|timeout|Failed|abort/i.test(e.message) ? 'پەیوەندی بە سێرڤەرەوە نەکرا — دووبارە هەوڵ بدەرەوە (' + e.message.slice(0, 60) + ')' : e.message); }
   if (!j.ok) throw new Error(j.err || 'چالاککردن سەرکەوتوو نەبوو');
   if (!(await verifySig(j.signed.lic, j.signed.sig))) throw new Error('وەڵامی سێرڤەر دروست نییە');
   if (j.time) seen(j.time);
