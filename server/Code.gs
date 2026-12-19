@@ -121,12 +121,25 @@ function doPost(e) {
     var up = JSON.parse(e.postData.contents);
     // Apps Script answers with a redirect, so Telegram may resend an update: ignore repeats
     var cache = CacheService.getScriptCache();
-    if (cache.get('u' + up.update_id)) return json_({ ok: true });
+    if (cache.get('u' + up.update_id)) return HtmlService.createHtmlOutput('ok');
     cache.put('u' + up.update_id, '1', 21600);
     if (up.message) handleMessage_(up.message);
     if (up.callback_query) handleCallback_(up.callback_query);
   } catch (err) { try { send_(CONFIG.OWNER, '⚠️ هەڵە: ' + err); } catch (e2) { } }
-  return json_({ ok: true });
+  // HtmlService answers 200 directly (ContentService answers 302, which makes Telegram stall and retry)
+  return HtmlService.createHtmlOutput('ok');
+}
+// Run this from the editor if the bot stops answering: clears stuck updates and re-registers the webhook
+function fixBot() {
+  var url = ScriptApp.getService().getUrl();
+  Logger.log('Web app URL: ' + url);
+  Logger.log('before: ' + JSON.stringify(tg_('getWebhookInfo', {}).result));
+  tg_('deleteWebhook', { drop_pending_updates: true });
+  var r = tg_('setWebhook', { url: url, drop_pending_updates: true, max_connections: 1, allowed_updates: ['message', 'callback_query'] });
+  Logger.log('setWebhook: ' + JSON.stringify(r));
+  Utilities.sleep(1500);
+  Logger.log('after: ' + JSON.stringify(tg_('getWebhookInfo', {}).result));
+  send_(CONFIG.OWNER, '✅ بۆتەکە دووبارە ڕێکخرایەوە', { reply_markup: keyboard_() });
 }
 function planMsg_(plan, code) {
   var p = PLANS[plan];
