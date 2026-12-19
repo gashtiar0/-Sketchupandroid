@@ -1,7 +1,7 @@
 // Pro licence: single-use activation codes from the owner's Telegram bot, verified with an RSA signature.
 const PUB = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA9nNj5XuELyHFMiuzHXBamNlulyImc8EMZgVBgsgv7NdAJ+Dd0kk/0sPYw3W22zf9AGzrboK3KIzRba8+VwzCldfpWWokWXccAaLzl+hvgsri4O9F2TkNtmD5+ZpBvviuUb3cJ2JWOLUZl2XkZUwn8noaRMQmt8JpQZv9bxQEC0N+KjS7E+1SshSxH1riQ2fAef+ci+WdfgCfhtslVEiJo94gqHPuHB7iA6AOGe8nynaBL7ANFh1n8p6740o293Gts7Dp2QiE31x2FYtCsk+fDz6YUaF8xae/baG/2w16ItqZECUSQSKV51SeoXcJ6DGTxTjR7mmvKTUXnFgi39oeWwIDAQAB';
 const CONFIG_URL = 'https://raw.githubusercontent.com/gashtiar0/-Sketchupandroid/main/license.json';
-const BUILT_IN = { server: '', bot: '' }; // filled at build time once the server exists
+const BUILT_IN = { server: 'https://script.google.com/macros/s/AKfycbzC4zDXHG-Uv1f4kZrw6yRpby0no3aaoVNqERHHiFLJ0huMi3FoZhhdXCVZovQ0sbqD/exec', bot: '' };
 export const PLAN_NAMES = { test: 'تیست', week: 'هەفتانە', month: 'مانگانە', year: 'ساڵانە', life: 'Unlimited' };
 export const PLAN_ICONS = { test: '🧪', week: '📅', month: '🗓', year: '📆', life: '♾' };
 export const LIC = { state: 'off', data: null, cfg: { ...BUILT_IN } };
@@ -26,7 +26,7 @@ async function fetchJSON(url, ms = 9000) {
   try { const r = await fetch(url, { signal: c.signal, cache: 'no-store' }); return await r.json(); } finally { clearTimeout(t); }
 }
 export async function loadConfig() {
-  const cached = ls.get('sk_lcfg'); if (cached) { try { Object.assign(LIC.cfg, JSON.parse(cached)); } catch (e) { } }
+  const cached = ls.get('sk_lcfg'); if (cached) { try { const j = JSON.parse(cached); if (j.server) LIC.cfg.server = j.server; if (j.bot) LIC.cfg.bot = j.bot; } catch (e) { } }
   try {
     const j = await fetchJSON(CONFIG_URL + '?t=' + Date.now(), 7000);
     if (j && typeof j.server === 'string') { LIC.cfg.server = j.server || BUILT_IN.server; LIC.cfg.bot = j.bot || LIC.cfg.bot || ''; }

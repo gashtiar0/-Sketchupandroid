@@ -885,7 +885,7 @@ function showLock(voluntary = false) {
 }
 async function licenseGate() {
   // decide with the cached config first so the app never flashes open, then refresh in the background
-  try { const c = localStorage.getItem('sk_lcfg'); if (c) Object.assign(LIC.cfg, JSON.parse(c)); } catch (e) { }
+  try { const c = localStorage.getItem('sk_lcfg'); if (c) { const j = JSON.parse(c); if (j.server) LIC.cfg.server = j.server; if (j.bot) LIC.cfg.bot = j.bot; } } catch (e) { }
   const evaluate = async () => {
     if (!LIC.cfg.server) { LIC.state = 'off'; updatePro(); $('#lock').classList.remove('show'); return; }
     LIC.data = await readLicence(); LIC.state = status(LIC.data);
