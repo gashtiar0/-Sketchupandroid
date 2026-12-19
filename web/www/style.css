@@ -239,3 +239,30 @@ ul{padding-inline-start:20px;font-size:14px;line-height:1.9}
 .kswatch button.on{border-color:var(--acc)}
 .kcard span{background:#1e88ff!important}
 .searchrow{display:flex;gap:8px}.searchrow input{flex:1;min-width:0;border:1px solid #d3dbe4;border-radius:12px;padding:10px;font-size:15px}.searchrow .btn{display:flex;align-items:center;justify-content:center;width:52px}
+
+.probadge{border:0;border-radius:20px;padding:5px 10px;font-weight:800;font-size:12px;background:linear-gradient(135deg,#ffcf5a,#ff8a00);color:#3a2200;display:flex;align-items:center;gap:4px;flex:none;font-family:sans-serif;letter-spacing:.5px}
+.probadge.warn{background:linear-gradient(135deg,#ff9a7a,#e53935);color:#fff}
+#lock{position:fixed;inset:0;z-index:200;display:none;overflow-y:auto;touch-action:pan-y;background:radial-gradient(circle at 30% 0%,#2b4a6e,#16212e 60%);color:#fff}
+#lock.show{display:block}
+.lbox{max-width:440px;margin:0 auto;padding:28px 18px 30px;padding-top:calc(28px + env(safe-area-inset-top))}
+.llogo{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:16px;text-align:center}
+.llogo .lic{width:74px;height:74px;border-radius:22px;background:linear-gradient(135deg,#ffcf5a,#ff8a00);display:flex;align-items:center;justify-content:center;color:#3a2200;box-shadow:0 10px 30px #ff8a0055}
+.llogo b{font-size:24px;font-family:sans-serif}.llogo small{color:#b8c6d6}
+.lexp{background:#e5393522;border:1px solid #ff6b6b66;color:#ffd1d1;border-radius:14px;padding:12px;text-align:center;font-weight:700;margin-bottom:14px;line-height:1.7}
+.lcard{background:#ffffff10;border:1px solid #ffffff1c;border-radius:18px;padding:14px;margin-bottom:12px}
+.lcard h4{margin:0 0 8px;font-size:15px}
+.lcode{width:100%;border:2px solid #ffffff30;background:#0d1622;color:#fff;border-radius:14px;padding:13px;font-size:18px;text-align:center;letter-spacing:2px;font-family:monospace;direction:ltr;text-transform:uppercase}
+.lcode:focus{border-color:#ff8a00;outline:0}
+.lbtn{width:100%;border:0;border-radius:14px;padding:13px;font-size:16px;font-weight:700;margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px}
+.lbtn.pri{background:linear-gradient(135deg,#ffb547,#ff8a00);color:#2a1800}
+.lbtn.tg{background:#229ED9;color:#fff}
+.lbtn.ghost{background:#ffffff14;color:#fff}
+.lerr{color:#ff9e9e;font-size:13px;min-height:18px;margin-top:8px;text-align:center}
+.lplans{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center;font-size:11.5px}
+.lplans div{background:#ffffff0e;border-radius:12px;padding:8px 2px}.lplans span{display:block;font-size:20px}
+.ldev{display:flex;align-items:center;gap:8px;justify-content:space-between;font-family:monospace;direction:ltr;background:#0d1622;border-radius:12px;padding:10px 12px;font-size:15px}
+.ldev button{border:0;background:#ffffff1a;color:#fff;border-radius:8px;padding:5px 10px;font-family:inherit}
+.licbig{text-align:center;padding:16px;border-radius:18px;background:linear-gradient(135deg,#16212e,#2b4a6e);color:#fff;margin-bottom:10px}
+.licbig .d{font-size:44px;font-weight:800;color:#ffcf5a;font-family:sans-serif}
+.hpro{width:100%;display:flex;align-items:center;gap:12px;border:0;border-radius:18px;padding:12px 14px;margin-bottom:12px;background:linear-gradient(135deg,#ffcf5a,#ff8a00);color:#3a2200;text-align:right}
+.hpro span{font-size:28px}.hpro b{display:block;font-size:16px}.hpro small{opacity:.8}

@@ -164,6 +164,27 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String deviceId() {
+            try {
+                String a = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
+                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                byte[] h = md.digest(("skechup:" + a).getBytes("UTF-8"));
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < 6; i++) sb.append(String.format("%02X", h[i]));
+                String x = sb.toString();
+                return x.substring(0, 4) + "-" + x.substring(4, 8) + "-" + x.substring(8, 12);
+            } catch (Exception e) { return ""; }
+        }
+
+        @JavascriptInterface
+        public void copy(String text) {
+            runOnUiThread(() -> {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Skechup", text));
+            });
+        }
+
+        @JavascriptInterface
         public void openUrl(String url) {
             runOnUiThread(() -> openExternal(url));
         }

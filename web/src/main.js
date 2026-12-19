@@ -14,6 +14,7 @@ import { commands, listExtensions, setEnabled, installExtension, removeExtension
 import { solidToGeometry, geometryToSolid, mirrorSolid, solidBounds, faceArea } from './model.js';
 import { icon } from './icons.js';
 import { planToHouse } from './plan2d.js';
+import { LIC, PLAN_NAMES, PLAN_ICONS, deviceId, loadConfig, readLicence, status, daysLeft, activate, recheck, now as licNow } from './license.js';
 import { ONLINE, searchModels, categories, byCategory, downloadModel, thumbUrl, listStored, makeModelObject, deleteModel } from './online.js';
 import { TEMPLATES, TEMPLATE_CATS } from './templates.js';
 import { MODULES, DOOR_STYLES, HANDLES, COLORS, TOPS, makeCabinet, generateKitchen, packRuns, restyleAll, appendModule, cutList, cutListCSV, kitchenSheets, clearKitchen, isCab, allCabs } from './kitchen.js';
@@ -130,7 +131,7 @@ const MENU = [
   ['پیشاندان', [['style', 'شێوازی پیشاندان', 'style'], ['shadows', 'سێبەری خۆر', 'sun'], ['photo', 'Match Photo', 'photo']]],
   ['ئامرازی تایبەت', [['kitchen', 'دیزاینەری چێشتخانە', 'wardrobe'], ['decor', 'دیکۆری وێنە', 'photo'], ['online', 'گەڕان لە ئینتەرنێت', 'search'], ['images', 'وێنە بۆ مۆدێل', 'photo'], ['sandbox', 'زەوی و نەخشە', 'smoove'], ['sculpt', 'پەیکەرتاشی', 'sculpt'], ['print', 'پرێنتی 3D', 'print'], ['ext', 'پێوەکراوەکان', 'ext']]],
   ['دەرچوون', [['packages', 'پاکێجی مۆبیلیات و ئەندازیاران', 'report'], ['layout', 'LayOut — نەخشەی PDF', 'layout'], ['render', 'ڕێندەری واقیعی', 'render'], ['report', 'ڕاپۆرتی کەرەستە', 'report']]],
-  ['', [['settings', 'ڕێکخستن', 'settings'], ['about', 'دەربارە', 'infoc']]],
+  ['', [['license', 'پلانی من (PRO)', 'star'], ['settings', 'ڕێکخستن', 'settings'], ['about', 'دەربارە', 'infoc']]],
 ];
 function buildDrawer() {
   const d = $('#drawer'); d.innerHTML = '';
@@ -152,6 +153,7 @@ function showHome(v) {
   H.append(h('div', { class: 'hwrap' },
     h('div', { class: 'hhead' }, h('div', { class: 'logo' }, h('span', { html: icon('cube', 40) }), h('div', {}, h('b', {}, 'Skechup'), h('small', {}, 'دیزاینی سێ ڕەهەندی بە کوردی'))),
       V.world.children.some(c => c.userData?.kind) ? h('button', { class: 'btn pri', onclick: () => showHome(false) }, 'بەردەوامبوون لە پڕۆژە ←') : null),
+    LIC.state === 'active' ? h('button', { class: 'hpro', onclick: () => { showHome(false); openSheet('license'); } }, h('span', {}, PLAN_ICONS[LIC.data.plan]), h('div', {}, h('b', {}, 'PRO — ' + PLAN_NAMES[LIC.data.plan]), h('small', {}, daysLeft(LIC.data) === Infinity ? 'هەمیشەیی ♾' : daysLeft(LIC.data) + ' ڕۆژ ماوە · ' + new Date(LIC.data.exp).toLocaleDateString('en-GB')))) : null,
     h('button', { class: 'newcard', onclick: () => loadTemplate('empty') }, h('span', { html: icon('plus', 30) }), h('div', {}, h('b', {}, 'پڕۆژەی بەتاڵ'), h('small', {}, 'دەست پێبکە لە سفرەوە'))),
     h('button', { class: 'newcard kcard', onclick: () => { showHome(false); if (!V.world.children.some(c => c.userData?.kind)) { DOC.name = 'چێشتخانەی نوێ'; $('#title').textContent = DOC.name; } openSheet('kitchen'); } }, h('span', { html: icon('wardrobe', 30) }), h('div', {}, h('b', {}, 'دیزاینەری چێشتخانە'), h('small', {}, 'چێشتخانەی تەواو + نەخشەی پێوانە بۆ وەرشە + لیستی بڕین'))),
     h('h3', {}, 'نموونە ئامادەکراوەکان'),
@@ -346,7 +348,7 @@ let sheetOpen = null, lastSheet = null;
 const SHEETS = {
   file: ['فایل', 'file'], materials: ['ماتریاڵەکان', 'materials'], library: ['کتێبخانەی مۆدێل', 'library'], tags: ['تاگەکان', 'layers'], scenes: ['دیمەنەکان', 'scenes'], shadows: ['سێبەری خۆر', 'sun'],
   style: ['شێوازی پیشاندان', 'style'], sandbox: ['زەوی و نەخشە', 'smoove'], print: ['پرێنتی 3D', 'print'], sculpt: ['پەیکەرتاشی', 'sculpt'], photo: ['Match Photo', 'photo'], layout: ['LayOut', 'layout'],
-  packages: ['پاکێجی پیشەیی', 'report'], decor: ['دیکۆری وێنە', 'photo'], online: ['گەڕان لە ئینتەرنێت', 'search'], kitchen: ['دیزاینەری چێشتخانە', 'wardrobe'], images: ['وێنە بۆ مۆدێل', 'photo'], render: ['ڕێندەری واقیعی', 'render'], ext: ['پێوەکراوەکان', 'ext'], info: ['زانیاری', 'info'], settings: ['ڕێکخستن', 'settings'], about: ['دەربارە', 'infoc'],
+  license: ['پلانی من', 'star'], packages: ['پاکێجی پیشەیی', 'report'], decor: ['دیکۆری وێنە', 'photo'], online: ['گەڕان لە ئینتەرنێت', 'search'], kitchen: ['دیزاینەری چێشتخانە', 'wardrobe'], images: ['وێنە بۆ مۆدێل', 'photo'], render: ['ڕێندەری واقیعی', 'render'], ext: ['پێوەکراوەکان', 'ext'], info: ['زانیاری', 'info'], settings: ['ڕێکخستن', 'settings'], about: ['دەربارە', 'infoc'],
 };
 function openSheet(k) {
   sheetOpen = k; if (k) lastSheet = k;
@@ -626,6 +628,16 @@ const PANELS = {
         btn('ڤیدیۆی 360° (سووڕانەوە)', async () => { try { UI.toast('تۆمار دەکرێت... 8 چرکە'); openSheet(null); const sel = [...V.selection]; const blob = await turntable({ seconds: 8, objs: sel.length ? sel : null }); const n = await saveFile((DOC.name || 'model') + '_360' + (blob.type.includes('mp4') ? '.mp4' : '.webm'), blob, blob.type); UI.toast('پاشەکەوت کرا: ' + n); } catch (e) { UI.toast(e.message); } })),
       out));
   },
+  license(b) {
+    const d = LIC.data; const st = LIC.state;
+    if (st === 'off') { b.append(sec('پلان', h('p', {}, 'سیستەمی پلان هێشتا چالاک نەکراوە — هەموو تایبەتمەندییەکان کراوەن.'))); return; }
+    if (d && st === 'active') {
+      const left = daysLeft(d);
+      b.append(h('div', { class: 'licbig' }, h('div', {}, PLAN_ICONS[d.plan] + ' پلانی PRO — ' + PLAN_NAMES[d.plan]), h('div', { class: 'd' }, left === Infinity ? '∞' : String(left)), h('div', {}, left === Infinity ? 'هەمیشەیی' : 'ڕۆژ ماوە')));
+      b.append(sec('زانیاری', h('p', {}, 'دەستپێکردن: ', h('bdi', {}, new Date(d.start).toLocaleDateString('en-GB'))), h('p', {}, 'بەسەرچوون: ', h('bdi', {}, d.exp ? new Date(d.exp).toLocaleString('en-GB') : 'هەرگیز')), h('p', {}, 'کۆد: ', h('bdi', {}, d.code)), h('p', {}, 'ئامێر: ', h('bdi', {}, deviceId()))));
+    }
+    b.append(sec('نوێکردنەوە یان گۆڕینی پلان', h('p', { class: 'muted' }, 'کۆدێکی نوێ بنووسە — پلانە نوێیەکە جێگەی ئەمەی ئێستا دەگرێتەوە.'), btn('نووسینی کۆدی نوێ', () => showLock(true), 'pri'), btn('داواکردنی کۆد لە تێلێگرام', requestCode)));
+  },
   packages(b) {
     const f = UI.fpk ||= { company: localStorage.getItem('sk_company') || '', phone: localStorage.getItem('sk_phone') || '', address: '', currency: 'دینار', price: '', notes: '', code: 'P', logo: null };
     const a = UI.apk ||= { project: DOC.name, client: '', engineer: localStorage.getItem('sk_designer') || '', office: localStorage.getItem('sk_company') || '', location: 'هەولێر', landArea: '' };
@@ -824,12 +836,68 @@ window.addEventListener('keydown', e => {
 });
 // Android back button
 window.skBack = () => {
+  if ($('#lock').classList.contains('show')) return false;
   if ($('#modal').classList.contains('show')) { $('#modal').classList.remove('show'); return true; }
   if (sheetOpen) { openSheet(null); return true; }
   if ($('#viewsMenu').classList.contains('show')) { $('#viewsMenu').classList.remove('show'); return true; }
   if (T.name !== 'select') { setTool('select'); return true; }
   return false;
 };
+
+// ---------- PRO licence ----------
+function requestCode() {
+  const bot = LIC.cfg.bot; const dev = deviceId();
+  if (bot) openUrl('https://t.me/' + bot.replace('@', '') + '?start=dev_' + dev); else openUrl('https://t.me/professorkurdish');
+}
+function updatePro() {
+  const b = $('#btnPro'); const st = LIC.state;
+  if ($('#home').classList.contains('show') && !!$('#home .hpro') !== (st === 'active')) showHome(true);
+  if (st === 'off') { b.style.display = 'none'; return; }
+  b.style.display = 'flex';
+  if (st === 'active') { const l = daysLeft(LIC.data); b.className = 'probadge' + (l <= 3 ? ' warn' : ''); b.textContent = l === Infinity ? 'PRO ♾' : 'PRO · ' + l + 'ڕ'; }
+  else { b.className = 'probadge warn'; b.textContent = 'PRO ✕'; }
+  b.onclick = () => openSheet('license');
+}
+function showLock(voluntary = false) {
+  const L = $('#lock'); L.innerHTML = ''; L.classList.add('show');
+  const dev = deviceId(); const d = LIC.data; const expired = LIC.state === 'expired' || LIC.state === 'revoked';
+  const inp = h('input', { class: 'lcode', placeholder: 'SK-XXXX-XXXX-XXXX', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
+  const err = h('div', { class: 'lerr' });
+  const go = async () => {
+    err.textContent = ''; b1.disabled = true; b1.textContent = 'چالاک دەکرێت...';
+    try { const r = await activate(inp.value); L.classList.remove('show'); updatePro(); UI.toast('🎉 PRO چالاک کرا — ' + PLAN_NAMES[r.plan] + (r.exp ? ' — ' + daysLeft(r) + ' ڕۆژ' : ' — هەمیشەیی')); if (sheetOpen === 'license') renderSheet(); }
+    catch (e) { err.textContent = e.message; }
+    b1.disabled = false; b1.textContent = 'چالاککردن';
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  inp.addEventListener('input', () => { const v = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); let out = v; if (v.startsWith('SK')) { const r = v.slice(2, 14); out = 'SK' + (r ? '-' + r.match(/.{1,4}/g).join('-') : ''); } if (out !== inp.value) inp.value = out; });
+  const b1 = h('button', { class: 'lbtn pri', onclick: go }, 'چالاککردن');
+  const copyDev = () => { try { if (window.Android?.copy) window.Android.copy(dev); else navigator.clipboard?.writeText(dev); } catch (e) { } UI.toast('ناسنامەی ئامێر کۆپی کرا'); };
+  L.append(h('div', { class: 'lbox' },
+    h('div', { class: 'llogo' }, h('div', { class: 'lic', html: icon('star', 40) }), h('b', {}, 'Skechup PRO'), h('small', {}, 'گەشتیار یوسف و تیمی پرۆفیسۆر')),
+    expired ? h('div', { class: 'lexp' }, LIC.state === 'revoked' ? '⛔ پلانەکەت هەڵوەشێنرایەوە' : '⏰ پلانەکەت بەسەرچووە، تکایە نوێی بکەرەوە', d ? h('div', { style: 'font-weight:400;font-size:13px' }, 'پلانی پێشوو: ' + PLAN_NAMES[d.plan] + (d.exp ? ' — بەسەرچوو لە ' + new Date(d.exp).toLocaleDateString('en-GB') : '')) : null) : null,
+    h('div', { class: 'lcard' }, h('h4', {}, 'کۆدی چالاککردن بنووسە'), inp, b1, err),
+    h('div', { class: 'lcard' }, h('h4', {}, 'کۆدت نییە؟'), h('p', { style: 'margin:0 0 8px;color:#b8c6d6;font-size:13px' }, 'لە تێلێگرامەوە داوای بکە — ناسنامەی ئامێرەکەت خۆکار دەنێردرێت.'),
+      h('div', { class: 'lplans' }, ...Object.keys(PLAN_NAMES).map(k => h('div', {}, h('span', {}, PLAN_ICONS[k]), PLAN_NAMES[k]))),
+      h('button', { class: 'lbtn tg', onclick: requestCode }, '✈️ داواکردنی کۆد لە تێلێگرام')),
+    h('div', { class: 'lcard' }, h('h4', {}, 'ناسنامەی ئامێرەکەت'), h('div', { class: 'ldev' }, h('span', {}, dev), h('button', { onclick: copyDev }, 'کۆپی'))),
+    voluntary && LIC.state === 'active' ? h('button', { class: 'lbtn ghost', onclick: () => L.classList.remove('show') }, 'گەڕانەوە') : null));
+}
+async function licenseGate() {
+  // decide with the cached config first so the app never flashes open, then refresh in the background
+  try { const c = localStorage.getItem('sk_lcfg'); if (c) Object.assign(LIC.cfg, JSON.parse(c)); } catch (e) { }
+  const evaluate = async () => {
+    if (!LIC.cfg.server) { LIC.state = 'off'; updatePro(); $('#lock').classList.remove('show'); return; }
+    LIC.data = await readLicence(); LIC.state = status(LIC.data);
+    updatePro();
+    if (LIC.state !== 'active') showLock(); else { $('#lock').classList.remove('show'); const l = daysLeft(LIC.data); if (l <= 3 && l !== Infinity) setTimeout(() => UI.toast('⚠️ پلانەکەت ' + l + ' ڕۆژی ماوە — تکایە نوێی بکەرەوە'), 2500); }
+  };
+  await evaluate();
+  await loadConfig(); await evaluate();
+  if (LIC.state === 'active') { await recheck(); if (LIC.state !== 'active') showLock(); updatePro(); }
+  setInterval(() => { if (!LIC.cfg.server || !LIC.data) return; const s0 = LIC.state; LIC.state = status(LIC.data); updatePro(); if (s0 === 'active' && LIC.state !== 'active') showLock(); }, 60000);
+}
+window.SKLIC = { LIC, showLock, licenseGate };
 
 // ---------- start ----------
 loadAll();
@@ -840,6 +908,7 @@ try {
 $('#title').textContent = DOC.name;
 applyStyle(); applyTags(); rebuildAnnotations(); refreshSelectionBar(); UI.refresh();
 buildDrawer(); renderPalette(); showHome(true);
+licenseGate();
 if (localStorage.getItem('sk_pen') != null) { UI.penAsked = true; UI.penMode = localStorage.getItem('sk_pen') === '1'; applyPenMode(); }
 setTimeout(() => $('#splash')?.remove(), 300);
 window.SKAPP = { ONLINE, planToHouse, kitchen: { makeCabinet, generateKitchen, kitchenSheets, cutList, MODULES, clearKitchen, allCabs }, LIBRARY, placeModel, V, DOC, setTool, getTools, commit, undo, openSheet, zoomExtents, setView, setSelection, loadTemplate, showHome, clearWorld };
