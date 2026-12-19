@@ -14,6 +14,8 @@ var CONFIG = {
   OWNER: 'PUT_OWNER_CHAT_ID_HERE',
   PRIVATE_KEY: 'PUT_PRIVATE_KEY_PEM_HERE',
   APP: 'Skechup',
+  // the Web app link (ends with /exec) — the bot always uses this one
+  URL: 'PUT_WEB_APP_URL_HERE',
   TEST_DAYS: 3,
 };
 var PLANS = {
@@ -124,30 +126,54 @@ function botName_() {
   var c = CacheService.getScriptCache(); var n = c.get('botname'); if (n) return n;
   try { var me = tg_('getMe', {}); n = me.result.username; c.put('botname', n, 21600); return n; } catch (e) { return ''; }
 }
+function hookUrl_() { return (CONFIG.URL && CONFIG.URL.indexOf('/exec') > 0) ? CONFIG.URL : ScriptApp.getService().getUrl(); }
 function setWebhook_() {
-  var url = ScriptApp.getService().getUrl();
+  var url = hookUrl_();
   var r = tg_('setWebhook', { url: url, drop_pending_updates: true, allowed_updates: ['message', 'callback_query'] });
   return { ok: r.ok, url: url, bot: botName_(), telegram: r.description };
 }
 function fmtDate_(d) { return Utilities.formatDate(new Date(d), 'Asia/Baghdad', 'yyyy-MM-dd HH:mm'); }
 function isOwner_(id) { return String(id) === String(CONFIG.OWNER); }
 
-function doPost(e) {
+function processUpdate_(up) {
+  // Apps Script answers with a redirect, so Telegram may resend an update: ignore repeats
+  var cache = CacheService.getScriptCache();
+  if (cache.get('u' + up.update_id)) return;
+  cache.put('u' + up.update_id, '1', 21600);
   try {
-    var up = JSON.parse(e.postData.contents);
-    // Apps Script answers with a redirect, so Telegram may resend an update: ignore repeats
-    var cache = CacheService.getScriptCache();
-    if (cache.get('u' + up.update_id)) return HtmlService.createHtmlOutput('ok');
-    cache.put('u' + up.update_id, '1', 21600);
     if (up.message) handleMessage_(up.message);
     if (up.callback_query) handleCallback_(up.callback_query);
   } catch (err) { try { send_(CONFIG.OWNER, '⚠️ هەڵە: ' + err); } catch (e2) { } }
-  // HtmlService answers 200 directly (ContentService answers 302, which makes Telegram stall and retry)
+}
+function doPost(e) {
+  try { processUpdate_(JSON.parse(e.postData.contents)); } catch (err) { }
   return HtmlService.createHtmlOutput('ok');
+}
+// Runs every minute: if Telegram got stuck on the webhook, pull the waiting messages, answer them, and re-attach the webhook
+function watchdog() {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
+  try {
+    var url = hookUrl_();
+    var info = tg_('getWebhookInfo', {}).result || {};
+    if (info.url === url && !info.pending_update_count) return;
+    tg_('deleteWebhook', { drop_pending_updates: false });
+    var ups = (tg_('getUpdates', { timeout: 0, limit: 100, allowed_updates: ['message', 'callback_query'] }).result) || [];
+    var last = 0;
+    for (var i = 0; i < ups.length; i++) { processUpdate_(ups[i]); last = ups[i].update_id; }
+    if (last) tg_('getUpdates', { offset: last + 1, timeout: 0, limit: 1 });
+    tg_('setWebhook', { url: url, max_connections: 1, allowed_updates: ['message', 'callback_query'] });
+  } finally { lock.releaseLock(); }
+}
+function installWatchdog_() {
+  var t = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < t.length; i++) if (t[i].getHandlerFunction() === 'watchdog') ScriptApp.deleteTrigger(t[i]);
+  ScriptApp.newTrigger('watchdog').timeBased().everyMinutes(1).create();
 }
 // Run this from the editor if the bot stops answering: clears stuck updates and re-registers the webhook
 function fixBot() {
-  var url = ScriptApp.getService().getUrl();
+  var url = hookUrl_();
+  installWatchdog_();
+  Logger.log('Watchdog installed (every minute)');
   Logger.log('Web app URL: ' + url);
   Logger.log('before: ' + JSON.stringify(tg_('getWebhookInfo', {}).result));
   tg_('deleteWebhook', { drop_pending_updates: true });
@@ -212,5 +238,6 @@ function handleCallback_(cq) {
 function setup() {
   sheet_();
   Logger.log('Sheet ready. Bot: @' + botName_());
+  if (CONFIG.URL.indexOf('/exec') > 0) { installWatchdog_(); Logger.log('Watchdog installed'); }
   Logger.log('Now: Deploy → New deployment → Web app (Execute as: Me, Access: Anyone), then open the URL with ?a=webhook');
 }
