@@ -64,6 +64,7 @@ function doGet(e) {
   if (a === 'webhook') return json_(setWebhook_());
   if (a === 'info') return json_({ ok: true, bot: botName_(), time: Date.now() });
   if (a === 'activate') return json_(activate_(String(e.parameter.code || '').trim().toUpperCase(), String(e.parameter.dev || '')));
+  if (a === 'restore') return json_(restore_(String(e.parameter.dev || '')));
   if (a === 'check') return json_(check_(String(e.parameter.code || '').trim().toUpperCase(), String(e.parameter.dev || '')));
   return json_({ ok: true, app: CONFIG.APP, time: Date.now() });
 }
@@ -86,6 +87,21 @@ function activate_(code, dev) {
     try { send_(CONFIG.OWNER, '✅ کۆدێک چالاک کرا\n' + p.icon + ' پلان: ' + p.name + '\nکۆد: <code>' + code + '</code>\nئامێر: <code>' + dev + '</code>\nبەسەرچوون: ' + (exp ? fmtDate_(exp) : 'هەمیشەیی')); } catch (e) { }
     return { ok: true, plan: r[1], signed: sign_(lic), time: Date.now() };
   } finally { lock.releaseLock(); }
+}
+// after an update or reinstall: give back the newest plan this device already activated, no code needed
+function restore_(dev) {
+  if (!dev) return { ok: false, err: 'none', time: Date.now() };
+  var r = rows_(); var best = null;
+  for (var i = 1; i < r.v.length; i++) {
+    var x = r.v[i]; if (x[3] !== 'used' || String(x[4]) !== dev) continue;
+    var exp = x[6] ? new Date(x[6]).getTime() : 0;
+    var score = exp === 0 ? Infinity : exp;
+    if (!best || score > best.score) best = { x: x, exp: exp, score: score };
+  }
+  if (!best) return { ok: false, err: 'none', time: Date.now() };
+  var x = best.x;
+  var lic = { code: String(x[0]).toUpperCase(), plan: x[1], dev: dev, start: new Date(x[5]).getTime(), exp: best.exp, t: Date.now() };
+  return { ok: true, plan: x[1], signed: sign_(lic), time: Date.now() };
 }
 function check_(code, dev) {
   var f = findCode_(code); if (!f) return { ok: false, err: 'not_found', time: Date.now() };

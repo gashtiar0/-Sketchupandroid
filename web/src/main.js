@@ -14,7 +14,7 @@ import { commands, listExtensions, setEnabled, installExtension, removeExtension
 import { solidToGeometry, geometryToSolid, mirrorSolid, solidBounds, faceArea } from './model.js';
 import { icon } from './icons.js';
 import { planToHouse } from './plan2d.js';
-import { LIC, PLAN_NAMES, PLAN_ICONS, deviceId, loadConfig, readLicence, status, daysLeft, activate, recheck, now as licNow } from './license.js';
+import { LIC, PLAN_NAMES, PLAN_ICONS, deviceId, loadConfig, readLicence, status, daysLeft, activate, recheck, restore, now as licNow } from './license.js';
 import { ONLINE, searchModels, categories, byCategory, downloadModel, thumbUrl, listStored, makeModelObject, deleteModel } from './online.js';
 import { TEMPLATES, TEMPLATE_CATS } from './templates.js';
 import { MODULES, DOOR_STYLES, HANDLES, COLORS, TOPS, makeCabinet, generateKitchen, packRuns, restyleAll, appendModule, cutList, cutListCSV, kitchenSheets, clearKitchen, isCab, allCabs } from './kitchen.js';
@@ -883,12 +883,18 @@ function showLock(voluntary = false) {
     h('div', { class: 'lcard' }, h('h4', {}, 'ناسنامەی ئامێرەکەت'), h('div', { class: 'ldev' }, h('span', {}, dev), h('button', { onclick: copyDev }, 'کۆپی'))),
     voluntary && LIC.state === 'active' ? h('button', { class: 'lbtn ghost', onclick: () => L.classList.remove('show') }, 'گەڕانەوە') : null));
 }
+let restoring = false;
 async function licenseGate() {
   // decide with the cached config first so the app never flashes open, then refresh in the background
   try { const c = localStorage.getItem('sk_lcfg'); if (c) { const j = JSON.parse(c); if (j.server) LIC.cfg.server = j.server; if (j.bot) LIC.cfg.bot = j.bot; } } catch (e) { }
   const evaluate = async () => {
     if (!LIC.cfg.server) { LIC.state = 'off'; updatePro(); $('#lock').classList.remove('show'); return; }
     LIC.data = await readLicence(); LIC.state = status(LIC.data);
+    if (LIC.state !== 'active' && !restoring) {
+      restoring = true; updatePro(); showLock();
+      const r = await restore(); restoring = false;
+      if (r && LIC.state === 'active') { $('#lock').classList.remove('show'); UI.toast('✅ پلانی PRO گەڕایەوە — ' + PLAN_NAMES[r.plan]); }
+    }
     updatePro();
     if (LIC.state !== 'active') showLock(); else { $('#lock').classList.remove('show'); const l = daysLeft(LIC.data); if (l <= 3 && l !== Infinity) setTimeout(() => UI.toast('⚠️ پلانەکەت ' + l + ' ڕۆژی ماوە — تکایە نوێی بکەرەوە'), 2500); }
   };

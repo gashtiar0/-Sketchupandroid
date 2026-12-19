@@ -79,6 +79,18 @@ export async function activate(code) {
   LIC.data = JSON.parse(j.signed.lic); LIC.state = status(LIC.data);
   return LIC.data;
 }
+// after an update/reinstall the server gives back this device's plan, so no code has to be typed again
+export async function restore() {
+  if (!LIC.cfg.server) return null;
+  try {
+    const j = await fetchJSON(`${LIC.cfg.server}?a=restore&dev=${encodeURIComponent(deviceId())}`, 20000);
+    if (j.time) seen(j.time);
+    if (!j.ok || !(await verifySig(j.signed.lic, j.signed.sig))) return null;
+    const d = JSON.parse(j.signed.lic); if (d.dev !== deviceId()) return null;
+    ls.set('sk_lic', JSON.stringify(j.signed)); LIC.data = d; LIC.state = status(d);
+    return d;
+  } catch (e) { return null; }
+}
 // online re-check: revocation + server time
 export async function recheck() {
   if (!LIC.cfg.server || !LIC.data) return;
