@@ -49,6 +49,7 @@ function ser(o) {
   const vis = u._wasVisible !== undefined ? u._wasVisible : o.visible;
   if (!vis) j.hid = 1;
   if (u.kroom) j.kr = 1;
+  if (u.joint) j.jt = u.joint;
   if (u.kind === 'solid') j.s = u.solid.toJSON();
   else if (u.kind === 'sculpt') j.sc = serSculpt(o);
   else if (u.kind === 'model') j.ref = u.ref;
@@ -64,6 +65,7 @@ export function deser(j) {
   o.userData.tag = j.t || 'بێ تاگ';
   o.matrix.fromArray(j.mx); o.matrix.decompose(o.position, o.quaternion, o.scale);
   if (j.hid) o.visible = false;
+  if (j.jt) o.userData.joint = JSON.parse(JSON.stringify(j.jt));
   if (j.kr) o.userData.kroom = true;
   return o;
 }

@@ -313,3 +313,16 @@ ul{padding-inline-start:20px;font-size:14px;line-height:1.9}
 .bmore summary{font-weight:700;cursor:pointer;padding:4px 0}
 .bacts{margin-top:10px}.bacts .btn{font-size:14px}
 .phead{display:flex;flex-direction:column;background:#1e293b;color:#fff;border-radius:14px;padding:12px 14px;margin-bottom:8px}.phead small{opacity:.8;direction:ltr;text-align:right}
+
+#radial{position:fixed;z-index:60;width:0;height:0;pointer-events:none}
+#radial .rring{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#ffffff00 30%,#0f172a33 31%,#0f172a22 70%,#0f172a00 71%);pointer-events:none;animation:rpop .18s ease-out}
+.rbtn{position:absolute;pointer-events:auto;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 4px 14px #0f172a40;animation:rpop .22s ease-out both;padding:0}
+.rbtn small{font-size:9.5px;line-height:1;font-weight:700;white-space:nowrap}
+.rbtn.ri{background:#2f6bff;color:#fff;width:52px;height:52px;margin:-26px 0 0 -26px}
+.rbtn.ro{background:#fff;color:#1e293b;border:2px solid #dbe3f0}
+.rbtn.rc{background:#1e293b;color:#fff;width:44px;height:44px;margin:-22px 0 0 -22px;left:0;top:0}
+.rbtn:active{transform:scale(.9)}
+@keyframes rpop{from{opacity:0;transform:scale(.4)}to{opacity:1}}
+#radial .rring{animation:none}
+.qtotal{display:flex;flex-direction:column;align-items:center;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border-radius:16px;padding:14px;margin-bottom:10px}
+.qtotal b{font-size:26px;font-family:sans-serif}.qtotal span{font-size:12px;opacity:.9}

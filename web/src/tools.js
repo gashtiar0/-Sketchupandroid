@@ -4,6 +4,7 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { V, makeSolidObject, rebuild, hitFaces, screenRay, toScreen, visibleTop, allSolids, isVisibleObj, makeLabel, refreshSelectionLook } from './viewer.js';
 import { Solid, addPolygon, pushPull, offsetFace, faceNormal, faceCenter, faceArea, planeBasis, followMe, edgeMap, visibleEdges, loopEdges } from './model.js';
 import { absorbScale, interact, isDyn } from './dynamic.js';
+import { findJoint, toggleJoint } from './joints.js';
 import { isBox, hasMov, boxInteract, zoneAt, highlightZone, clearZoneHL } from './boxes.js';
 import { DOC, commit, fmt, fmtArea, parseLen, normDigits, rebuildAnnotations, setSelection, serObject, deser, onChange } from './doc.js';
 
@@ -207,6 +208,7 @@ tools.select = {
       const sel = UI.multi ? new Set(V.selection) : new Set();
       if (top) { if (UI.multi && sel.has(top)) sel.delete(top); else sel.add(top); }
       setSelection([...sel]);
+      if (top && !UI.multi) UI.radial?.(top, c.x, c.y, h); else UI.radialClose?.();
       if (h && !h.sculpt) { const s = h.obj.userData.solid; V.lastFace = { obj: h.obj, fi: h.fi, area: faceArea(s, s.faces[h.fi]) }; } else V.lastFace = null;
       onChange();
       return;
@@ -692,6 +694,7 @@ tools.interact = {
   hint: 'دەست لە دەرگا یان پەنجەرەی زیرەک بدە بۆ کردنەوە و داخستن',
   up(c, tap) {
     if (!tap) return; const h = hitFaces(c.x, c.y); if (!h) return;
+    const jo = findJoint(h.obj); if (jo) { toggleJoint(jo, () => commit()); return; }
     let o = h.obj; while (o && o !== V.world && !isDyn(o)) o = o.parent;
     if (o && o !== V.world && hasMov(o)) { if (!boxInteract(o, h.obj, () => commit())) UI.toast('ئەم باکسە دەرگا یان چەکمەجەی نییە'); return; }
     if (!o || o === V.world || !interact(o, () => commit())) UI.toast('ئەمە کۆمپۆنێنتی زیرەک نییە');

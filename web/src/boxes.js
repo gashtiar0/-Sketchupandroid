@@ -18,7 +18,7 @@ export const DRAWER_TYPES = [
   ['L', 'چەکمەجەی قفڵدار', 'وەک دار، لەگەڵ قفڵ'],
 ];
 export const INSERTS = [
-  ['drawers', 'چەکمەجە'], ['doors', 'دەرگا'], ['shelves', 'ڕەف'], ['rail', 'ڕاگری جل'], ['flap', 'دەرگای سەرەوە (فلاپ)'], ['empty', 'بەتاڵ'],
+  ['drawers', 'چەکمەجە'], ['doors', 'دەرگا'], ['shelves', 'ڕەف'], ['rail', 'ڕاگری جل'], ['flap', 'دەرگای سەرەوە (فلاپ)'], ['panel', 'پانێڵی جێگیر'], ['empty', 'بەتاڵ'],
 ];
 export const BRANDS = ['Blum', 'Hettich', 'DTC', 'GTV', 'Hafele'];
 export const BOX_HANDLES = [['bar', 'دەسکی درێژ'], ['knob', 'دوگمە'], ['gola', 'گۆلا (بێ دەسک)'], ['push', 'پاڵنان (Push)']];
@@ -26,7 +26,7 @@ export const BOX_HANDLES = [['bar', 'دەسکی درێژ'], ['knob', 'دوگمە
 export const DEF_INSERT = {
   drawers: { type: 'A', ratio: '1:1:1', face: 'overlay', layout: 'v', depth: 0.45, ft: 0.018, gap: 0.0015, bt: 0.005, outset: 0, brand: 'Blum' },
   doors: { n: 0, hinge: 'left', face: 'overlay', glass: false, gap: 0.002, brand: 'Blum' },
-  shelves: { n: 2 }, rail: {}, flap: { face: 'overlay', gap: 0.002, brand: 'Blum' }, empty: {},
+  shelves: { n: 2 }, rail: {}, panel: { face: 'overlay', gap: 0.002 }, flap: { face: 'overlay', gap: 0.002, brand: 'Blum' }, empty: {},
 };
 export const newInsert = type => ({ kind: type, ...JSON.parse(JSON.stringify(DEF_INSERT[type] || {})) });
 
@@ -156,6 +156,7 @@ export function buildBox(p) {
     if (ins.kind === 'drawers') buildDrawers(k, p, z, ins, key, os);
     else if (ins.kind === 'doors') buildDoors(k, p, z, ins, key, os);
     else if (ins.kind === 'flap') buildFlap(k, p, z, ins, key, os);
+    else if (ins.kind === 'panel') { const fa = frontArea({ ...p, ftIn: 0.018 }, z, ins.face || 'overlay', ins.gap ?? 0.002); front(k, fa.x1 - fa.x0, fa.y1 - fa.y0, fa.x0, fa.y0, fa.z, { ...style(p), handle: 'none' }, { drawer: true, forceFlat: true }); }
     else if (ins.kind === 'shelves') { const n = Math.max(1, ins.n || 1); for (let j = 1; j <= n; j++) k.push(B(z.x1 - z.x0 - 0.002, t, z.z1 - z.z0 - 0.02, z.x0 + 0.001, z.y0 + j * (z.y1 - z.y0) / (n + 1) - t / 2, z.z0, c)); }
     else if (ins.kind === 'rail') { const r = makeSolidObject(paint(cylSolid(0.0125, z.x1 - z.x0, 12, 0, 0, 0), 'metal')); r.rotation.z = -Math.PI / 2; r.position.set(z.x0, z.y1 - 0.06, (z.z0 + z.z1) / 2); r.updateMatrix(); k.push(r); }
   });
@@ -243,6 +244,13 @@ export const BOX_PRESETS = [
   { id: 'f_file', cat: 'office', name: 'دۆڵابی فایل', p: { w: 0.45, h: 0.65, d: 0.55, zones: [Z('drawers', { ratio: '1:1:2', type: 'L', depth: 0.5 })] } },
   { id: 'f_book', cat: 'office', name: 'ڕەف + دەرگا', p: { w: 0.8, h: 2.0, d: 0.4, base: 'plinth', split: '3:2', zones: [Z('shelves', { n: 3 }), Z('doors', { n: 2 })] } },
   { id: 'f_low', cat: 'office', name: 'دۆڵابی نزم', p: { w: 1.2, h: 0.75, d: 0.45, dir: 'h', split: '1:1', zones: [Z('doors', { n: 2 }), Z('shelves', { n: 1 })] } },
+  { id: 'b_corner', cat: 'base', name: 'گۆشەی کوێر', p: { w: 1.0, dir: 'h', split: '1:1', zones: [Z('panel'), Z('doors', { n: 1, hinge: 'right' })] } },
+  { id: 'b_trash', cat: 'base', name: 'جێی خۆڵ (چەکمەجەی قووڵ)', p: { w: 0.45, zones: [Z('drawers', { ratio: '1', type: 'C' })] } },
+  { id: 'b_dw', cat: 'base', name: 'جێی قاپشۆر', p: { w: 0.6, back: 'none', base: 'none', top: 'none', zones: [Z('panel')] } },
+  { id: 'w_corner', cat: 'wall', name: 'گۆشەی دیوار', p: { w: 0.6, h: 0.7, d: 0.33, base: 'none', dir: 'h', split: '1:1', zones: [Z('panel'), Z('doors', { n: 1, hinge: 'right' })] } },
+  { id: 'w_hood', cat: 'wall', name: 'سەر ساحیبە', p: { w: 0.6, h: 0.35, d: 0.33, base: 'none', zones: [Z('flap')] } },
+  { id: 't_glass', cat: 'tall', name: 'بەرزی شووشە + چەکمەجە', p: { w: 0.6, h: 2.1, split: '3:1', zones: [Z('doors', { n: 1, glass: true }), Z('drawers', { ratio: '1:1' })] } },
+  { id: 't_broom', cat: 'tall', name: 'دۆڵابی گسک و پاککردنەوە', p: { w: 0.45, h: 2.1, fullDoors: 1, zones: [Z('shelves', { n: 2 })] } },
   { id: 'o_wall', cat: 'open', name: 'ڕەفی دیوار', p: { w: 1.0, h: 0.25, d: 0.25, base: 'none', back: 'none', zones: [Z('empty')] } },
   { id: 'r_ward', cat: 'ward', name: 'کەنتۆری دوو بەش', p: { w: 1.2, h: 2.1, d: 0.6, dir: 'h', split: '1:1', base: 'plinth', zones: [Z('rail'), Z('shelves', { n: 4 })] } },
   { id: 'r_wardd', cat: 'ward', name: 'کەنتۆر + چەکمەجە', p: { w: 1.0, h: 2.1, d: 0.6, split: '4:1', base: 'plinth', zones: [Z('rail'), Z('drawers', { ratio: '1:1' })] } },
@@ -303,7 +311,7 @@ export function zoneAt(g, worldPoint) {
 // ---------- workshop parts + hardware ----------
 export function boxParts(p) {
   const mm = x => Math.round(x * 1000); const rows = []; const hw = []; const f = boxFrame(p); const T = mm(f.t);
-  const cm = matById(p.carcass)?.name || p.carcass, fm = matById(p.front)?.name || p.front;
+  const mt = p.mt || 'MDF'; const cm = mt + ' ' + (matById(p.carcass)?.name || p.carcass), fm = (p.fmt || mt) + ' ' + (matById(p.front)?.name || p.front);
   const add = (part, l, w, n, mat = cm, th = T, edge = '') => rows.push({ part, l: Math.round(l), wd: Math.round(w), th, n, mat, edge });
   const hwAdd = (item, spec, n) => { const e = hw.find(x => x.item === item && x.spec === spec); if (e) e.n += n; else hw.push({ item, spec, n }); };
   const W = mm(p.w), H = mm(p.h), D = mm(p.d);
@@ -316,6 +324,7 @@ export function boxParts(p) {
   if (p.base === 'legs') hwAdd('پێی کابینە', mm(p.baseH || 0.1) + ' mm', 4);
   else if (p.base === 'plinth') add('پاشنە (پلینث)', W, mm(p.baseH || 0.1), 2, 'ڕەش', 16);
   const zs = zones(p);
+  if (p.fullDoors) { const fwAll = W - 4, n = p.fullDoors; add(p.glassDoors ? 'دەرگای شووشەدار' : 'دەرگا', H - 4, Math.round((fwAll - 4 * (n - 1)) / n), n, fm, 18, '٤ لا'); hwAdd('مەفصەڵ (هینج) Blum', 'Full overlay 110°', n * (H < 900 ? 2 : H < 1600 ? 3 : 4)); if (p.handle === 'bar' || p.handle === 'knob') hwAdd(p.handle === 'bar' ? 'دەسک' : 'دوگمە', p.handle === 'bar' ? '160 mm' : '', n); }
   zs.forEach((z, i) => {
     if (i > 0) { if (p.dir === 'h') add('دابەشکەری ستوونی', mm(z.y1 - z.y0), mm(z.z1 - z.z0), 1, cm, T, 'پێشەوە'); else add('ڕەفی جێگیر', mm(z.x1 - z.x0), mm(z.z1 - z.z0), 1, cm, T, 'پێشەوە'); }
     const ins = (p.zones || [])[i]; if (!ins) return; const zw = mm(z.x1 - z.x0), zh = mm(z.y1 - z.y0), zd = mm(z.z1 - z.z0);
@@ -331,6 +340,7 @@ export function boxParts(p) {
         if (p.handle === 'bar' || p.handle === 'knob') hwAdd(p.handle === 'bar' ? 'دەسک' : 'دوگمە', p.handle === 'bar' ? '160 mm' : '', n);
         if (p.handle === 'push') hwAdd('Push-to-open', ins.brand || 'Blum', n);
       }
+      if (ins.kind === 'panel') add('پانێڵی ڕوو', fh, fw, 1, fm, 18, '٤ لا');
       if (ins.kind === 'flap') { add('دەرگای سەرەوە (فلاپ)', fw, fh, 1, fm, 18, '٤ لا'); hwAdd('میکانیزمی فلاپ (Aventos) ' + (ins.brand || 'Blum'), fw + ' mm', 1); }
       if (ins.kind === 'drawers') {
         const rs = ratioList(ins.ratio, 3); const horiz = ins.layout === 'h';
