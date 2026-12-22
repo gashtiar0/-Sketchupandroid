@@ -75,6 +75,7 @@ function shift(objs, dx, dy, dz) { objs.forEach(o => { o.position.x += dx; o.pos
 export function applyMov(g, v) {
   const u = g.userData;
   if (u.movKind === 'slide') g.position.set(0, 0, v * u.dist);
+  else if (u.movKind === 'slidex') g.position.set(v * u.dist, 0, 0);
   else if (u.movKind === 'door') { g.position.set(u.px, 0, u.pz); g.rotation.set(0, u.sign * v * Math.PI * 0.55, 0); }
   else if (u.movKind === 'flap') { g.position.set(0, u.py, u.pz); g.rotation.set(-v * Math.PI * 0.42, 0, 0); }
   g.updateMatrix();
@@ -142,6 +143,10 @@ export function buildBox(p) {
   if (p.back !== 'none') k.push(B(W - 2 * t, H - 2 * t + (p.top === 'none' ? t : 0), f.bk, t, y0 + t, 0, p.back === 'board' ? c : 'white'));
   if (p.worktop) k.push(B(W, 0.04, D + 0.03, 0, y0 + H, 0, p.worktop));
   const zs = zones(p); const os = p.os || {};
+  if (p.fullDoors) { // doors that cover the whole front, over the inner spaces
+    const whole = { x0: f.inX0, x1: f.inX1, y0: f.inY0, y1: f.inY1, z0: f.inZ0, z1: f.inZ1 + (p.sliding ? 0 : 0), edge: { l: true, r: true, t: true, b: true } };
+    buildDoors(k, p, whole, { n: p.fullDoors, face: 'overlay', glass: !!p.glassDoors, gap: 0.002 }, 'fd', os);
+  }
   zs.forEach((z, i) => {
     if (i > 0) { // fixed divider
       const pz = zs[i - 1];
@@ -163,13 +168,40 @@ DYN.box = {
   build: p => buildBox(p),
   info: p => `${Math.round(p.w * 1000)} × ${Math.round(p.h * 1000)} × ${Math.round(p.d * 1000)} mm — ${(p.zones || []).length} بۆشایی`,
 };
+// parametric bed with storage drawers
+DYN.bed = {
+  name: 'جێگای نووستن', p: { w: 1.6, l: 2.0, h: 0.42, head: 1.0, drawers: 1, frame: 'oak', cloth: 'white', os: {} },
+  axes: { x: 'w', z: 'l' }, labels: { w: 'پانی', l: 'درێژی', h: 'بەرزی جێگا', head: 'بەرزی سەرەوە' },
+  build(p) {
+    const k = []; const c = p.frame || 'oak'; const t = 0.025, W = p.w + 2 * t, L = p.l + t, H = p.h;
+    k.push(B(W, p.head, 0.05, 0, 0, 0, c));                          // headboard
+    k.push(B(t, H - 0.05, L, 0, 0.05, 0.05, c), B(t, H - 0.05, L, W - t, 0.05, 0.05, c), B(W, H - 0.05, t, 0, 0.05, L + 0.05 - t, c));
+    k.push(B(W - 2 * t, 0.02, L - t, t, H - 0.16, 0.05, c));        // slats board
+    k.push(B(p.w - 0.02, 0.22, p.l - 0.04, t + 0.01, H - 0.14, 0.07, p.cloth || 'white')); // mattress
+    k.push(B(p.w * 0.38, 0.12, 0.4, t + 0.06, H + 0.08, 0.12, 'white'), B(p.w * 0.38, 0.12, 0.4, W - t - 0.06 - p.w * 0.38, H + 0.08, 0.12, 'white')); // pillows
+    [[0.03, 0.08], [W - 0.07, 0.08], [0.03, L], [W - 0.07, L]].forEach(([x, z]) => k.push(B(0.04, 0.05, 0.04, x, 0, z, 'black')));
+    if (p.drawers) { // two drawers on each long side
+      const dl = (L - 0.15) / 2, dh = Math.min(0.2, H - 0.2);
+      [0, 1].forEach(side => [0, 1].forEach(j => {
+        const key = 'b' + side + j; const x = side ? W : 0; const dir = side ? 1 : -1;
+        const kids = [B(0.018, dh, dl - 0.006, side ? x : x - 0.018, 0.07, 0.1 + j * dl, c), B(0.014, 0.012, 0.15, side ? x + 0.018 : x - 0.032, 0.07 + dh - 0.05, 0.1 + j * dl + dl / 2 - 0.075, 'metal'),
+          B(0.4, dh - 0.03, dl - 0.05, side ? x - 0.4 : x, 0.08, 0.12 + j * dl, 'oak')];
+        const g = new THREE.Group(); g.userData = { kind: 'group', name: 'چەکمەجە', pivot: true, mov: key, movKind: 'slidex', dist: dir * 0.45 }; kids.forEach(o => g.add(o));
+        applyMov(g, (p.os || {})[key] || 0); k.push(g);
+      }));
+    }
+    return k;
+  },
+  info: p => `${Math.round(p.w * 100)} × ${Math.round(p.l * 100)} سم`,
+};
+export const hasMov = o => !!o?.children?.some(c => c.userData?.mov) || o?.userData?.dyn?.type === 'box' || o?.userData?.dyn?.type === 'bed';
 export const isBox = o => o?.userData?.dyn?.type === 'box';
 export const allBoxes = () => { const r = []; V.world.traverse(o => { if (isBox(o)) r.push(o); }); return r; };
 export const totalH = p => p.h + (p.base === 'none' ? 0 : p.baseH || 0.1) + (p.worktop ? 0.04 : 0);
 
 // ---------- presets (the catalogue) ----------
 const Z = (kind, o = {}) => ({ ...newInsert(kind), ...o });
-export const BOX_CATS = [['base', 'خوارەوە'], ['wall', 'دیوار'], ['tall', 'بەرز'], ['room', 'ژوور و نووستن'], ['open', 'کراوە و ڕەف']];
+export const BOX_CATS = [['base', 'چێشتخانە'], ['wall', 'دیوار'], ['tall', 'بەرز'], ['ward', 'کەنتۆر'], ['bed', 'نووستن'], ['living', 'دانیشتن'], ['bath', 'حەمام'], ['office', 'نووسینگە'], ['open', 'ڕەف']];
 export const BOX_PRESETS = [
   { id: 'b_empty', cat: 'base', name: 'باکسی بەتاڵ', p: {} },
   { id: 'b_d3', cat: 'base', name: 'سێ چەکمەجە', p: { zones: [Z('drawers', { ratio: '1:2:2' })] } },
@@ -187,21 +219,48 @@ export const BOX_PRESETS = [
   { id: 't_pantry', cat: 'tall', name: 'کۆگای بەرز', p: { h: 2.0, split: '3:2', zones: [Z('doors', { n: 1 }), Z('doors', { n: 1 })] } },
   { id: 't_oven', cat: 'tall', name: 'جێی فڕن', p: { h: 2.0, split: '3:3:3', zones: [Z('doors', { n: 1 }), Z('empty'), Z('drawers', { ratio: '1:1' })] } },
   { id: 't_dr', cat: 'tall', name: 'بەرز + چەکمەجە', p: { h: 2.0, split: '5:3', zones: [Z('shelves', { n: 3 }), Z('drawers', { ratio: '1:1:1' })] } },
-  { id: 'r_ward', cat: 'room', name: 'کەنتۆری دوو بەش', p: { w: 1.2, h: 2.1, d: 0.6, dir: 'h', split: '1:1', base: 'plinth', zones: [Z('rail'), Z('shelves', { n: 4 })] } },
-  { id: 'r_wardd', cat: 'room', name: 'کەنتۆر + چەکمەجە', p: { w: 1.0, h: 2.1, d: 0.6, split: '4:1', base: 'plinth', zones: [Z('rail'), Z('drawers', { ratio: '1:1' })] } },
-  { id: 'r_night', cat: 'room', name: 'مێزی تەنیشت جێگا', p: { w: 0.45, h: 0.45, d: 0.4, baseH: 0.12, zones: [Z('drawers', { ratio: '1:1', depth: 0.35 })] } },
-  { id: 'r_dresser', cat: 'room', name: 'دۆڵابی چەکمەجە', p: { w: 0.9, h: 0.8, d: 0.45, zones: [Z('drawers', { ratio: '1:1:1:1', depth: 0.4 })] } },
-  { id: 'r_tv', cat: 'room', name: 'مێزی تیڤی', p: { w: 1.8, h: 0.45, d: 0.42, dir: 'h', split: '1:1:1', zones: [Z('flap'), Z('shelves', { n: 1 }), Z('drawers', { ratio: '1:1', depth: 0.38 })] } },
-  { id: 'r_shoe', cat: 'room', name: 'دۆڵابی پێڵاو', p: { w: 0.8, h: 1.0, d: 0.35, zones: [Z('doors', { n: 2 })] } },
+  { id: 'b_spice', cat: 'base', name: 'باریکی بەهارات', p: { w: 0.3, zones: [Z('drawers', { ratio: '1:1:1:1:1' })] } },
+  { id: 'b_oven', cat: 'base', name: 'ژێر فڕن', p: { split: '5:1', top: 'rails', zones: [Z('empty'), Z('drawers', { ratio: '1' })] } },
+  { id: 'b_island', cat: 'base', name: 'دوورگەی ناوەڕاست', p: { w: 1.8, h: 0.8, d: 0.9, base: 'plinth', dir: 'h', split: '1:1:1', worktop: 'marble', zones: [Z('drawers', { ratio: '1:2:2', depth: 0.6 }), Z('doors'), Z('drawers', { ratio: '1:2:2', depth: 0.6 })] } },
+  { id: 'w_tall', cat: 'wall', name: 'دیواری درێژ', p: { w: 0.6, h: 0.9, d: 0.33, base: 'none', zones: [Z('doors', { n: 2 })] } },
+  { id: 'w_micro', cat: 'wall', name: 'جێی مایکرۆوەیڤ', p: { w: 0.6, h: 0.9, d: 0.38, base: 'none', split: '1:1', zones: [Z('doors', { n: 1 }), Z('empty')] } },
+  { id: 't_fridge', cat: 'tall', name: 'جێی سەلاجە', p: { w: 0.75, h: 2.1, d: 0.6, back: 'none', split: '1:5', zones: [Z('doors', { n: 1 }), Z('empty')] } },
+  { id: 'k_ward2', cat: 'ward', name: 'کەنتۆری دوو دەرگا', p: { w: 1.0, h: 2.2, d: 0.6, base: 'plinth', dir: 'h', split: '1:1', fullDoors: 2, zones: [Z('rail'), Z('shelves', { n: 4 })] } },
+  { id: 'k_ward3', cat: 'ward', name: 'کەنتۆری سێ دەرگا', p: { w: 1.5, h: 2.2, d: 0.6, base: 'plinth', dir: 'h', split: '2:1', fullDoors: 3, zones: [Z('rail'), Z('shelves', { n: 4 })] } },
+  { id: 'k_ward4', cat: 'ward', name: 'کەنتۆری چوار دەرگا', p: { w: 2.0, h: 2.3, d: 0.6, base: 'plinth', dir: 'h', split: '1:1:1', fullDoors: 4, zones: [Z('rail'), Z('shelves', { n: 5 }), Z('rail')] } },
+  { id: 'k_kids', cat: 'ward', name: 'کەنتۆری منداڵ', p: { w: 0.9, h: 1.6, d: 0.5, split: '3:1', front: 'cream', zones: [Z('doors', { n: 2 }), Z('drawers', { ratio: '1' })] } },
+  { id: 'k_dr6', cat: 'ward', name: 'دۆڵابی ٦ چەکمەجە', p: { w: 1.2, h: 0.8, d: 0.45, dir: 'h', split: '1:1', zones: [Z('drawers', { ratio: '1:1:1', depth: 0.4 }), Z('drawers', { ratio: '1:1:1', depth: 0.4 })] } },
+  { id: 'bd_double', cat: 'bed', dyn: 'bed', name: 'جێگای دوو کەسی', p: { w: 1.6, l: 2.0 } },
+  { id: 'bd_single', cat: 'bed', dyn: 'bed', name: 'جێگای یەک کەسی', p: { w: 0.9, l: 2.0, head: 0.85 } },
+  { id: 'bd_king', cat: 'bed', dyn: 'bed', name: 'جێگای گەورە', p: { w: 1.8, l: 2.0, head: 1.2, frame: 'walnut' } },
+  { id: 'r_vanity', cat: 'bed', name: 'مێزی ئارایش', p: { w: 1.0, h: 0.75, d: 0.45, dir: 'h', split: '1:2:1', zones: [Z('drawers', { ratio: '1:1:1', depth: 0.4 }), Z('drawers', { ratio: '1', depth: 0.4 }), Z('drawers', { ratio: '1:1:1', depth: 0.4 })] } },
+  { id: 'l_side', cat: 'living', name: 'سایدبۆرد', p: { w: 1.6, h: 0.8, d: 0.45, dir: 'h', split: '1:1:1', zones: [Z('doors', { n: 1 }), Z('drawers', { ratio: '1:1:1', depth: 0.4 }), Z('doors', { n: 1 })] } },
+  { id: 'l_vitrine', cat: 'living', name: 'ڤیترینی شووشە', p: { w: 0.8, h: 1.8, d: 0.4, base: 'plinth', fullDoors: 2, glassDoors: true, zones: [Z('shelves', { n: 3 })] } },
+  { id: 'l_tvwall', cat: 'living', name: 'یەکەی تیڤی بەرز', p: { w: 2.2, h: 0.5, d: 0.4, base: 'none', dir: 'h', split: '1:2:1', zones: [Z('flap'), Z('empty'), Z('flap')] } },
+  { id: 'h_vanity', cat: 'bath', name: 'ژێر دەستشۆر', p: { w: 0.8, h: 0.5, d: 0.45, base: 'none', worktop: 'white', zones: [Z('drawers', { ratio: '1:1', type: 'C', depth: 0.4 })] } },
+  { id: 'h_mirror', cat: 'bath', name: 'دۆڵابی ئاوێنە', p: { w: 0.7, h: 0.7, d: 0.15, base: 'none', zones: [Z('doors', { n: 2, glass: true })] } },
+  { id: 'h_tall', cat: 'bath', name: 'دۆڵابی بەرزی حەمام', p: { w: 0.4, h: 1.6, d: 0.3, base: 'none', split: '3:1', zones: [Z('doors', { n: 1 }), Z('shelves', { n: 1 })] } },
+  { id: 'f_file', cat: 'office', name: 'دۆڵابی فایل', p: { w: 0.45, h: 0.65, d: 0.55, zones: [Z('drawers', { ratio: '1:1:2', type: 'L', depth: 0.5 })] } },
+  { id: 'f_book', cat: 'office', name: 'ڕەف + دەرگا', p: { w: 0.8, h: 2.0, d: 0.4, base: 'plinth', split: '3:2', zones: [Z('shelves', { n: 3 }), Z('doors', { n: 2 })] } },
+  { id: 'f_low', cat: 'office', name: 'دۆڵابی نزم', p: { w: 1.2, h: 0.75, d: 0.45, dir: 'h', split: '1:1', zones: [Z('doors', { n: 2 }), Z('shelves', { n: 1 })] } },
+  { id: 'o_wall', cat: 'open', name: 'ڕەفی دیوار', p: { w: 1.0, h: 0.25, d: 0.25, base: 'none', back: 'none', zones: [Z('empty')] } },
+  { id: 'r_ward', cat: 'ward', name: 'کەنتۆری دوو بەش', p: { w: 1.2, h: 2.1, d: 0.6, dir: 'h', split: '1:1', base: 'plinth', zones: [Z('rail'), Z('shelves', { n: 4 })] } },
+  { id: 'r_wardd', cat: 'ward', name: 'کەنتۆر + چەکمەجە', p: { w: 1.0, h: 2.1, d: 0.6, split: '4:1', base: 'plinth', zones: [Z('rail'), Z('drawers', { ratio: '1:1' })] } },
+  { id: 'r_night', cat: 'bed', name: 'مێزی تەنیشت جێگا', p: { w: 0.45, h: 0.45, d: 0.4, baseH: 0.12, zones: [Z('drawers', { ratio: '1:1', depth: 0.35 })] } },
+  { id: 'r_dresser', cat: 'bed', name: 'دۆڵابی چەکمەجە', p: { w: 0.9, h: 0.8, d: 0.45, zones: [Z('drawers', { ratio: '1:1:1:1', depth: 0.4 })] } },
+  { id: 'r_tv', cat: 'living', name: 'مێزی تیڤی', p: { w: 1.8, h: 0.45, d: 0.42, dir: 'h', split: '1:1:1', zones: [Z('flap'), Z('shelves', { n: 1 }), Z('drawers', { ratio: '1:1', depth: 0.38 })] } },
+  { id: 'r_shoe', cat: 'living', name: 'دۆڵابی پێڵاو', p: { w: 0.8, h: 1.0, d: 0.35, zones: [Z('doors', { n: 2 })] } },
   { id: 'o_book', cat: 'open', name: 'ڕەفی کتێب', p: { w: 0.8, h: 1.8, d: 0.3, base: 'plinth', zones: [Z('shelves', { n: 4 })] } },
   { id: 'o_cube', cat: 'open', name: 'چوارگۆشەی کراوە', p: { w: 0.4, h: 0.4, d: 0.35, base: 'none', zones: [Z('empty')] } },
   { id: 'o_grid', cat: 'open', name: 'ڕەفی ٣ بەش', p: { w: 1.2, h: 0.8, d: 0.35, base: 'none', dir: 'h', split: '1:1:1', zones: [Z('shelves', { n: 1 }), Z('shelves', { n: 1 }), Z('shelves', { n: 1 })] } },
 ];
 export function makeBox(preset, over = {}) {
   const pr = typeof preset === 'string' ? BOX_PRESETS.find(x => x.id === preset) : preset;
-  const p = JSON.parse(JSON.stringify({ ...DYN.box.p, ...(pr?.p || {}), ...over }));
+  const type = pr?.dyn || 'box';
+  if (type !== 'box') ['carcass', 'front', 'handle', 'door'].forEach(k => delete over[k]);
+  const p = JSON.parse(JSON.stringify({ ...DYN[type].p, ...(pr?.p || {}), ...over }));
   const g = new THREE.Group();
-  g.userData = { kind: 'group', name: pr?.name || 'باکسی کابینە', comp: 'باکسی کابینە', tag: V.currentTag || 'بێ تاگ', dyn: { type: 'box', p } };
+  g.userData = { kind: 'group', name: pr?.name || DYN[type].name, comp: DYN[type].name, tag: V.currentTag || 'بێ تاگ', dyn: { type, p } };
   regen(g); return g;
 }
 // place a new box on top of / next to another one

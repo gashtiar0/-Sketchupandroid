@@ -4,7 +4,7 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { V, makeSolidObject, rebuild, hitFaces, screenRay, toScreen, visibleTop, allSolids, isVisibleObj, makeLabel, refreshSelectionLook } from './viewer.js';
 import { Solid, addPolygon, pushPull, offsetFace, faceNormal, faceCenter, faceArea, planeBasis, followMe, edgeMap, visibleEdges, loopEdges } from './model.js';
 import { absorbScale, interact, isDyn } from './dynamic.js';
-import { isBox, boxInteract, zoneAt, highlightZone, clearZoneHL } from './boxes.js';
+import { isBox, hasMov, boxInteract, zoneAt, highlightZone, clearZoneHL } from './boxes.js';
 import { DOC, commit, fmt, fmtArea, parseLen, normDigits, rebuildAnnotations, setSelection, serObject, deser, onChange } from './doc.js';
 
 export const UI = { hint() { }, vcb() { }, toast() { }, prompt: async () => null, refresh() { }, paintMat: 'brick', paintAll: false, sample: false, multi: false, copyMode: false };
@@ -693,7 +693,7 @@ tools.interact = {
   up(c, tap) {
     if (!tap) return; const h = hitFaces(c.x, c.y); if (!h) return;
     let o = h.obj; while (o && o !== V.world && !isDyn(o)) o = o.parent;
-    if (o && isBox(o)) { if (!boxInteract(o, h.obj, () => commit())) UI.toast('ئەم باکسە دەرگا یان چەکمەجەی نییە'); return; }
+    if (o && o !== V.world && hasMov(o)) { if (!boxInteract(o, h.obj, () => commit())) UI.toast('ئەم باکسە دەرگا یان چەکمەجەی نییە'); return; }
     if (!o || o === V.world || !interact(o, () => commit())) UI.toast('ئەمە کۆمپۆنێنتی زیرەک نییە');
   },
 };
