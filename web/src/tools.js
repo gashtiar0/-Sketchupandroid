@@ -4,6 +4,7 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { V, makeSolidObject, rebuild, hitFaces, screenRay, toScreen, visibleTop, allSolids, isVisibleObj, makeLabel, refreshSelectionLook } from './viewer.js';
 import { Solid, addPolygon, pushPull, offsetFace, faceNormal, faceCenter, faceArea, planeBasis, followMe, edgeMap, visibleEdges, loopEdges } from './model.js';
 import { absorbScale, interact, isDyn } from './dynamic.js';
+import { isBox, boxInteract, zoneAt, highlightZone, clearZoneHL } from './boxes.js';
 import { DOC, commit, fmt, fmtArea, parseLen, normDigits, rebuildAnnotations, setSelection, serObject, deser, onChange } from './doc.js';
 
 export const UI = { hint() { }, vcb() { }, toast() { }, prompt: async () => null, refresh() { }, paintMat: 'brick', paintAll: false, sample: false, multi: false, copyMode: false };
@@ -692,7 +693,18 @@ tools.interact = {
   up(c, tap) {
     if (!tap) return; const h = hitFaces(c.x, c.y); if (!h) return;
     let o = h.obj; while (o && o !== V.world && !isDyn(o)) o = o.parent;
+    if (o && isBox(o)) { if (!boxInteract(o, h.obj, () => commit())) UI.toast('ئەم باکسە دەرگا یان چەکمەجەی نییە'); return; }
     if (!o || o === V.world || !interact(o, () => commit())) UI.toast('ئەمە کۆمپۆنێنتی زیرەک نییە');
+  },
+};
+// ----- space tool: pick an interior space of a cabinet box and fill it -----
+tools.space = {
+  hint: 'دەست لە بۆشایی ناو باکسێکی کابینە بدە ← چەکمەجە، دەرگا یان ڕەف زیاد بکە',
+  stop() { clearZoneHL(); },
+  up(c, tap) {
+    if (!tap) return; const h = hitFaces(c.x, c.y); let o = h?.obj; while (o && o !== V.world && !isBox(o)) o = o.parent;
+    if (!o || o === V.world) { clearZoneHL(); UI.toast('دەست لە باکسێکی کابینە بدە'); return; }
+    const zi = zoneAt(o, h.point); UI.space = { g: o, zi }; highlightZone(o, zi, makeLabel); UI.openSpace?.();
   },
 };
 // ----- position camera / walk / look around -----

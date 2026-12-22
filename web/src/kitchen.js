@@ -44,7 +44,7 @@ export const COLORS = ['white', 'cream', 'beige', 'gray', 'navy', 'olive', 'oak'
 export const TOPS = ['marble', 'granite', 'concrete', 'white', 'oak'];
 
 // ---------- door / front builder ----------
-function front(k, w, h, x, y, z, st, opt = {}) {
+export function front(k, w, h, x, y, z, st, opt = {}) {
   const T = 0.018, col = st.color, style = opt.forceFlat ? (st.door === 'flat' ? 'flat' : 'shaker') : st.door;
   if (style === 'flat' || w < 0.12 || h < 0.12) { k.push(B(w, h, T, x, y, z, col)); }
   else {
