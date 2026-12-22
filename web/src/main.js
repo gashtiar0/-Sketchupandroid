@@ -376,6 +376,14 @@ function renderSheet() {
 const sec = (title, ...kids) => h('div', { class: 'sec' }, title ? h('h4', {}, h('i'), title) : null, ...kids);
 const btn = (label, fn, cls = '') => h('button', { class: 'btn ' + cls, onclick: fn }, label);
 const field = (label, input) => h('label', { class: 'field' }, h('span', {}, label), input);
+// easy size list: one row per measurement, typed in mm, with − / + buttons
+function sizeList(rows, onSet) {
+  return h('div', { class: 'slist' }, rows.map(([label, val, step = 10, ph]) => {
+    const inp = h('input', { type: 'text', inputmode: 'decimal', dir: 'ltr', value: val == null ? '' : String(val), placeholder: ph || '', onchange: e => { const t = normDigits(e.target.value).trim(); onSet(label, t === '' ? null : +t); } });
+    const bump = d => { const v = (+normDigits(inp.value) || 0) + d; inp.value = String(Math.max(0, v)); onSet(label, Math.max(0, v)); };
+    return h('div', { class: 'srow' }, h('span', { class: 'sl' }, label), h('button', { class: 'sb', onclick: () => bump(-step) }, '−'), inp, h('button', { class: 'sb', onclick: () => bump(step) }, '+'), h('small', {}, 'mm'));
+  }));
+}
 
 const fileInput = h('input', { type: 'file', style: 'display:none' }); document.body.append(fileInput);
 function pickFile(accept) { return new Promise(res => { fileInput.accept = accept; fileInput.value = ''; fileInput.onchange = () => res(fileInput.files[0] || null); fileInput.click(); }); }
@@ -540,9 +548,12 @@ const PANELS = {
     const mode = selBox ? (UI.boxMode || 'top') : 'new';
     b.append(sec('١. باکسێک دابنێ',
       selBox ? h('div', { class: 'kgrid3' }, chip(mode === 'top', 'لەسەر هەڵبژێردراو', () => UI.boxMode = 'top'), chip(mode === 'side', 'لە تەنیشتی', () => UI.boxMode = 'side'), chip(mode === 'new', 'جیا', () => UI.boxMode = 'new')) : h('p', { class: 'muted' }, 'باکسێک هەڵبژێرە تا ئەوانی تر لەسەری یان لە تەنیشتی دابنرێن.'),
+      h('div', { class: 'klabel' }, 'پێوانەی باکسی نوێ (بەتاڵ = پێوانەی ئامادە)'),
+      sizeList([['پانی', UI.bnew?.w, 10, 'خۆکار'], ['بەرزی', UI.bnew?.h, 10, 'خۆکار'], ['عومق (قووڵی)', UI.bnew?.d, 10, 'خۆکار']], (l, v) => { UI.bnew ||= {}; UI.bnew[l === 'پانی' ? 'w' : l === 'بەرزی' ? 'h' : 'd'] = v > 20 ? v : null; }),
       h('div', { class: 'ctabs' }, BOX_CATS.map(([k, n]) => h('button', { class: k === (UI.boxCat || 'base') ? 'on' : '', onclick: () => { UI.boxCat = k; renderSheet(); } }, n))),
       h('div', { class: 'libgrid' }, BOX_PRESETS.filter(x => x.cat === (UI.boxCat || 'base')).map(pr => h('button', { class: 'libitem', onclick: () => {
-        const nb = makeBox(pr, { carcass: st.carcass, front: st.front, handle: st.handle, door: st.door });
+        const ov = { carcass: st.carcass, front: st.front, handle: st.handle, door: st.door }; ['w', 'h', 'd'].forEach(k => { if (UI.bnew?.[k]) ov[k] = UI.bnew[k] / 1000; });
+        const nb = makeBox(pr, ov);
         if (selBox && mode !== 'new') { stackPos(selBox, nb, mode); nb.traverse(o => { if (o.userData?.kind) o.userData.tag = V.currentTag; }); V.world.add(nb); commit(); }
         else placeModel(nb, true);
         setSelection([nb]); renderSheet(); UI.toast('دانرا: ' + pr.name);
@@ -559,8 +570,8 @@ const PANELS = {
       const mmIn = (label, key) => field(label, h('input', { type: 'number', step: '1', dir: 'ltr', value: Math.round(p[key] * 1000), onchange: e => { const v = +normDigits(e.target.value); if (v > 5) { p[key] = v / 1000; upd(); } } }));
       const zs = zones(p);
       b.append(sec('٣. باکسی هەڵبژێردراو — ' + Math.round(p.w * 1000) + '×' + Math.round(p.h * 1000) + '×' + Math.round(p.d * 1000),
-        h('div', { class: 'grid3' }, mmIn('پانی mm', 'w'), mmIn('بەرزی mm', 'h'), mmIn('قووڵی mm', 'd')),
-        h('div', { class: 'grid2' }, mmIn('ئەستووری تەختە mm', 't'), mmIn('بەرزی پێ mm', 'baseH')),
+        sizeList([['پانی', Math.round(p.w * 1000)], ['بەرزی', Math.round(p.h * 1000)], ['عومق (قووڵی)', Math.round(p.d * 1000)], ['ئەستووری تەختە', Math.round(p.t * 1000), 1], ['بەرزی پێ', Math.round((p.baseH || 0.1) * 1000), 5]],
+          (l, v) => { if (v == null) return; const key = { 'پانی': 'w', 'بەرزی': 'h', 'عومق (قووڵی)': 'd', 'ئەستووری تەختە': 't', 'بەرزی پێ': 'baseH' }[l]; if (key === 't' ? v < 3 : v < 20) return; p[key] = v / 1000; regen(selBox); commit(); clearTimeout(UI._bt); UI._bt = setTimeout(renderSheet, 700); }),
         h('div', { class: 'klabel' }, 'بنکە'), h('div', { class: 'kgrid3' }, [['legs', 'پێ'], ['plinth', 'پاشنە'], ['none', 'هیچ']].map(([k, n]) => chip(p.base === k, n, () => { p.base = k; upd(); }))),
         h('div', { class: 'klabel' }, 'سەرەوە'), h('div', { class: 'kgrid3' }, [['full', 'تەواو'], ['rails', 'دوو کەمەر'], ['none', 'کراوە']].map(([k, n]) => chip((p.top || 'full') === k, n, () => { p.top = k; upd(); }))),
         h('div', { class: 'klabel' }, 'پشت'), h('div', { class: 'kgrid3' }, [['hdf', 'HDF 3mm'], ['board', 'تەختە'], ['none', 'بێ پشت']].map(([k, n]) => chip(p.back === k, n, () => { p.back = k; upd(); }))),
@@ -601,7 +612,8 @@ const PANELS = {
         h('div', { class: 'qchips' }, ['1', '2', '3', '4', '1:2', '1:2:2', '1:1:2', '1:1:1:1'].map(q => chip(D.ratio === q, q, () => D.ratio = q))),
         field('ڕێژەی تایبەت', h('input', { dir: 'ltr', value: D.ratio, onchange: e => { D.ratio = normDigits(e.target.value).trim() || '1'; renderSheet(); } })),
         h('div', { class: 'kgrid3' }, chip(D.face !== 'inset', 'ڕووی سەرپۆش (Overlay)', () => D.face = 'overlay'), chip(D.face === 'inset', 'ڕووی ناوەوە (Inset)', () => D.face = 'inset'))));
-      b.append(sec('پێوانەکان (mm)', h('div', { class: 'grid2' }, mmF('قووڵی چەکمەجە', 'depth', 0.45), mmF('ئەستووری ڕوو', 'ft', 0.018), mmF('بۆشایی نێوان ڕووەکان', 'gap', 0.0015), mmF('ئەستووری بنکە', 'bt', 0.005), mmF('هاتنە دەرەوەی ڕوو', 'outset', 0))));
+      const DK = [['عومقی چەکمەجە', 'depth', 0.45, 10], ['ئەستووری ڕوو', 'ft', 0.018, 1], ['بۆشایی نێوان ڕووەکان', 'gap', 0.0015, 0.5], ['ئەستووری بنکە', 'bt', 0.005, 1], ['هاتنە دەرەوەی ڕوو', 'outset', 0, 1]];
+      b.append(sec('پێوانەکانی چەکمەجە', sizeList(DK.map(([l, k, d, st]) => [l, +(((D[k] ?? d)) * 1000).toFixed(1), st]), (l, v) => { const r = DK.find(x => x[0] === l); if (r && v != null) D[r[1]] = v / 1000; })));
     } else if (D.kind === 'doors') {
       b.append(sec('دەرگا', h('div', { class: 'kgrid3' }, chip(!D.n, 'خۆکار', () => D.n = 0), chip(D.n === 1, 'یەک', () => D.n = 1), chip(D.n === 2, 'دوو', () => D.n = 2)),
         D.n === 1 ? h('div', { class: 'kgrid3' }, chip(D.hinge !== 'right', 'مەفصەڵ لای چەپ', () => D.hinge = 'left'), chip(D.hinge === 'right', 'مەفصەڵ لای ڕاست', () => D.hinge = 'right')) : null,
