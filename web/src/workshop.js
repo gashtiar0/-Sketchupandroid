@@ -1,14 +1,15 @@
 // Workshop: board cutting diagrams (nesting on standard sheets) and a price estimate / quotation
 import { boxesCutList } from './boxes.js';
+import { cutList as kitchenCutList, allCabs, modByKind } from './kitchen.js';
 
 export const SHEET_SIZES = [[2440, 1220], [2800, 2070], [2750, 1830], [3050, 1220]];
 export const DEF_PRICES = {
   cur: 'IQD', sheet: 45000, hdf: 12000, edge: 500, edge4: 750, runner: 15000, tandem: 45000, under: 30000, hinge: 2500, handle: 3000, knob: 1500,
-  leg: 1000, gola: 8000, rail: 6000, pin: 50, lock: 4000, flap: 35000, push: 4000, labor: 20, sw: 2440, sh: 1220, kerf: 4, rotate: true, customer: '', notes: '',
+  leg: 1000, led: 7000, gola: 8000, rail: 6000, pin: 50, lock: 4000, flap: 35000, push: 4000, labor: 20, sw: 2440, sh: 1220, kerf: 4, rotate: true, customer: '', notes: '',
 };
 export const PRICE_LABELS = [
   ['sheet', 'پەڕەی تەختەی ١٦-١٨ ملم'], ['hdf', 'پەڕەی HDF / پشت'], ['edge', 'لێوار (ئێدج) — مەتر'], ['runner', 'ڕانەری چەکمەجە (جووت)'], ['tandem', 'چەکمەجەی ئاسن (Tandembox)'], ['under', 'ڕانەری ژێرەوە (جووت)'],
-  ['hinge', 'مەفصەڵ (دانە)'], ['handle', 'دەسک'], ['knob', 'دوگمە'], ['leg', 'پێی کابینە'], ['gola', 'گۆلا — مەتر'], ['rail', 'ڕاگری جل'], ['pin', 'بزماری ڕەف'], ['lock', 'قفڵ'], ['flap', 'میکانیزمی فلاپ'], ['push', 'Push-to-open'],
+  ['hinge', 'مەفصەڵ (دانە)'], ['handle', 'دەسک'], ['knob', 'دوگمە'], ['leg', 'پێی کابینە'], ['led', 'شریتی LED'], ['gola', 'گۆلا — مەتر'], ['rail', 'ڕاگری جل'], ['pin', 'بزماری ڕەف'], ['lock', 'قفڵ'], ['flap', 'میکانیزمی فلاپ'], ['push', 'Push-to-open'],
 ];
 export function getPrices() { try { return { ...DEF_PRICES, ...JSON.parse(localStorage.getItem('sk_prices') || '{}') }; } catch (e) { return { ...DEF_PRICES }; } }
 export function savePrices(p) { try { localStorage.setItem('sk_prices', JSON.stringify(p)); } catch (e) { } }
@@ -29,6 +30,7 @@ function hwPrice(item, spec, P) {
   if (/قفڵ/.test(s)) return P.lock;
   if (/فلاپ|Aventos/.test(s)) return P.flap;
   if (/Push/.test(s)) return P.push;
+  if (/LED/.test(s)) return P.led;
   return 0;
 }
 const edgeLen = r => (r.edge === '٤ لا' ? 2 * (r.l + r.wd) : r.edge === 'پێشەوە' ? r.l : 0) / 1000 * r.n;
@@ -62,20 +64,42 @@ function packSheets(parts, W, H, kerf, rotate) {
   }
   return sheets;
 }
+// kitchen cabinets (from the kitchen designer): their parts plus an estimate of the hardware
+function kitchenParts() {
+  const cabs = allCabs(); if (!cabs.length) return { rows: [], hw: [] };
+  let rows = []; try { rows = kitchenCutList().filter(r => r.l > 0 && r.wd > 0 && r.th > 0).map(r => ({ ...r, edge: /دەرگا|ڕوو|چەکمەجە/.test(r.part) ? '٤ لا' : /لا|بنکە|سەرەوە|ڕەف/.test(r.part) ? 'پێشەوە' : '' })); } catch (e) { rows = []; }
+  const D = { base1: 1, base2: 2, sink: 2, corner: 1, wall1: 1, wall2: 2, wallglass: 1, upper: 2, fridge: 2, pantry: 2, oven: 1 }, R = { drawers3: 3, drawers4: 4, stove: 1, oven: 1 };
+  let doors = 0, drawers = 0, legs = 0;
+  cabs.forEach(c => { const k = c.userData.dyn.p.kind; doors += D[k] || 0; drawers += R[k] || 0; const cls = modByKind(k)?.cls; if (cls === 'base' || cls === 'tall') legs += 4; });
+  const hw = [];
+  if (doors) hw.push({ item: 'مەفصەڵ (هینج)', spec: '110°', n: doors * 2 }, { item: 'دەسک', spec: '160 mm', n: doors });
+  if (drawers) hw.push({ item: 'ڕانەری تەواو (Ball bearing)', spec: '500 mm', n: drawers }, { item: 'دەسک', spec: '160 mm', n: drawers });
+  if (legs) hw.push({ item: 'پێی کابینە', spec: '100 mm', n: legs });
+  return { rows, hw };
+}
 export function nesting(P = getPrices()) {
-  const { rows, hw } = boxesCutList(); const groups = {};
+  const bx = boxesCutList(); const kp = kitchenParts(); const rows = bx.rows.concat(kp.rows); const hw = bx.hw.slice();
+  kp.hw.forEach(x => { const e = hw.find(y => y.item === x.item && y.spec === x.spec); if (e) e.n += x.n; else hw.push({ ...x }); });
+  const groups = {};
   rows.forEach(r => { if (!r.l || !r.wd) return; const key = r.mat + '|' + r.th; (groups[key] ||= []); for (let i = 0; i < r.n; i++) groups[key].push({ name: r.part, cab: r.no, l: r.l, w: r.wd, th: r.th, mat: r.mat }); });
   const out = [];
   for (const [key, parts] of Object.entries(groups)) {
-    const [mat, th] = key.split('|'); const sheets = packSheets(parts, P.sw, P.sh, P.kerf, P.rotate);
-    const used = parts.reduce((a, p) => a + p.l * p.w, 0); const eff = sheets.length ? used / (sheets.length * P.sw * P.sh) : 0;
-    out.push({ mat, th: +th, sheets, parts: parts.length, eff, over: parts.filter(p => p.oversize) });
+    const [mat, th] = key.split('|');
+    // a part longer than the chosen board (a wardrobe side to the ceiling) needs a bigger standard board
+    const fitsIn = (W, H) => parts.every(p => (p.l <= W && p.w <= H) || (P.rotate && p.l <= H && p.w <= W));
+    let sw = P.sw, sh = P.sh;
+    if (!fitsIn(sw, sh)) { const big = [[sw, sh], ...SHEET_SIZES].sort((a, b) => a[0] * a[1] - b[0] * b[1]).find(([W, H]) => fitsIn(W, H) || fitsIn(H, W)); if (big) { [sw, sh] = fitsIn(big[0], big[1]) ? big : [big[1], big[0]]; } }
+    parts.forEach(p => delete p.oversize);
+    const sheets = packSheets(parts, sw, sh, P.kerf, P.rotate);
+    const over = parts.filter(p => p.oversize); over.forEach(p => sheets.push({ placed: [{ ...p, x: 0, y: 0, pw: Math.min(p.l, sw), ph: Math.min(p.w, sh), rot: false }], free: [] }));
+    const used = parts.reduce((a, p) => a + p.l * p.w, 0); const eff = sheets.length ? used / (sheets.length * sw * sh) : 0;
+    out.push({ mat, th: +th, sheets, parts: parts.length, eff, over, sw, sh });
   }
   return { groups: out, rows, hw };
 }
 export function estimate(P = getPrices()) {
   const n = nesting(P); const lines = [];
-  n.groups.forEach(g => { const thin = g.th <= 6; lines.push({ kind: 'sheet', name: `پەڕەی ${g.mat} — ${g.th} ملم (${P.sw}×${P.sh})`, qty: g.sheets.length, unit: thin ? P.hdf : P.sheet }); });
+  n.groups.forEach(g => { const thin = g.th <= 6; const k = (g.sw * g.sh) / (P.sw * P.sh); lines.push({ kind: 'sheet', name: `پەڕەی ${g.mat} — ${g.th} ملم (${g.sw}×${g.sh})`, qty: g.sheets.length, unit: (thin ? P.hdf : P.sheet) * (k > 1.05 ? k : 1) }); });
   const edge = n.rows.reduce((a, r) => a + edgeLen(r), 0);
   if (edge) lines.push({ kind: 'edge', name: 'لێوار (ئێدج) — مەتر', qty: Math.ceil(edge * 1.1), unit: P.edge });
   n.hw.forEach(x => lines.push({ kind: 'hw', name: x.item + (x.spec ? ' — ' + x.spec : ''), qty: x.n, unit: hwPrice(x.item, x.spec, P) }));
@@ -97,9 +121,10 @@ function page(title, sub) {
 export function cutDiagramPages(P = getPrices(), title = 'Skechup') {
   const n = nesting(P); const pages = []; let k = 0;
   n.groups.forEach(gr => gr.sheets.forEach((sh, si) => {
-    const { c, g } = page(`نەخشەی بڕین — ${gr.mat} ${gr.th} ملم — پەڕەی ${si + 1}/${gr.sheets.length}`, `${title}   ${P.sw}×${P.sh} mm   kerf ${P.kerf}`);
-    const mx = 40, my = 100, aw = c.width - 2 * mx, ah = c.height - my - 70; const sc = Math.min(aw / P.sw, ah / P.sh);
-    g.fillStyle = '#e9eef5'; g.fillRect(mx, my, P.sw * sc, P.sh * sc); g.strokeStyle = '#334'; g.lineWidth = 2; g.strokeRect(mx, my, P.sw * sc, P.sh * sc);
+    const SW = gr.sw || P.sw, SH = gr.sh || P.sh;
+    const { c, g } = page(`نەخشەی بڕین — ${gr.mat} ${gr.th} ملم — پەڕەی ${si + 1}/${gr.sheets.length}`, `${title}   ${SW}×${SH} mm   kerf ${P.kerf}`);
+    const mx = 40, my = 100, aw = c.width - 2 * mx, ah = c.height - my - 70; const sc = Math.min(aw / SW, ah / SH);
+    g.fillStyle = '#e9eef5'; g.fillRect(mx, my, SW * sc, SH * sc); g.strokeStyle = '#334'; g.lineWidth = 2; g.strokeRect(mx, my, SW * sc, SH * sc);
     let used = 0;
     sh.placed.forEach((p, i) => {
       const x = mx + p.x * sc, y = my + p.y * sc, w = p.pw * sc, h = p.ph * sc; used += p.l * p.w;
@@ -108,7 +133,7 @@ export function cutDiagramPages(P = getPrices(), title = 'Skechup') {
       const fs = Math.max(10, Math.min(20, Math.min(w, h) / 4)); g.font = `bold ${fs}px "Noto Sans Arabic", sans-serif`;
       if (w > 40 && h > 24) { g.fillText(`${p.name} (${p.cab})`, x + w / 2, y + h / 2 - fs * 0.2, w - 6); g.font = `${fs * 0.85}px sans-serif`; g.direction = 'ltr'; g.fillText(`${p.l}×${p.w}`, x + w / 2, y + h / 2 + fs, w - 6); }
     });
-    const eff = used / (P.sw * P.sh) * 100;
+    const eff = used / (SW * SH) * 100;
     g.fillStyle = '#334'; g.font = '20px "Noto Sans Arabic", sans-serif'; g.textAlign = 'right'; g.direction = 'rtl';
     g.fillText(`${sh.placed.length} پارچە — بەکارهێنان ${eff.toFixed(1)}٪ — ژمارەی ناو کەوانە = ژمارەی کابینە`, c.width - 40, c.height - 30);
     pages.push(c); k++;

@@ -18,7 +18,7 @@ export const DRAWER_TYPES = [
   ['L', 'چەکمەجەی قفڵدار', 'وەک دار، لەگەڵ قفڵ'],
 ];
 export const INSERTS = [
-  ['drawers', 'چەکمەجە'], ['doors', 'دەرگا'], ['shelves', 'ڕەف'], ['rail', 'ڕاگری جل'], ['flap', 'دەرگای سەرەوە (فلاپ)'], ['panel', 'پانێڵی جێگیر'], ['empty', 'بەتاڵ'],
+  ['drawers', 'چەکمەجە'], ['doors', 'دەرگا'], ['shelves', 'ڕەف'], ['rail', 'ڕاگری جل'], ['rail2', 'دوو ڕاگری جل'], ['flap', 'دەرگای سەرەوە (فلاپ)'], ['panel', 'پانێڵی جێگیر'], ['empty', 'بەتاڵ'],
 ];
 export const BRANDS = ['Blum', 'Hettich', 'DTC', 'GTV', 'Hafele'];
 export const BOX_HANDLES = [['bar', 'دەسکی درێژ'], ['knob', 'دوگمە'], ['gola', 'گۆلا (بێ دەسک)'], ['push', 'پاڵنان (Push)']];
@@ -26,7 +26,7 @@ export const BOX_HANDLES = [['bar', 'دەسکی درێژ'], ['knob', 'دوگمە
 export const DEF_INSERT = {
   drawers: { type: 'A', ratio: '1:1:1', face: 'overlay', layout: 'v', depth: 0.45, ft: 0.018, gap: 0.0015, bt: 0.005, outset: 0, brand: 'Blum' },
   doors: { n: 0, hinge: 'left', face: 'overlay', glass: false, gap: 0.002, brand: 'Blum' },
-  shelves: { n: 2 }, rail: {}, panel: { face: 'overlay', gap: 0.002 }, flap: { face: 'overlay', gap: 0.002, brand: 'Blum' }, empty: {},
+  shelves: { n: 2 }, rail: {}, rail2: {}, panel: { face: 'overlay', gap: 0.002 }, flap: { face: 'overlay', gap: 0.002, brand: 'Blum' }, empty: {},
 };
 export const newInsert = type => ({ kind: type, ...JSON.parse(JSON.stringify(DEF_INSERT[type] || {})) });
 
@@ -116,8 +116,9 @@ function buildDoors(k, p, z, ins, key, os) {
   const gap = ins.gap ?? 0.002; const fa = frontArea({ ...p, ftIn: 0.018 }, z, ins.face, gap);
   const W = fa.x1 - fa.x0; const n = ins.n || (W > 0.62 ? 2 : 1); const dw = (W - gap * 2 * (n - 1)) / n; const st = { ...style(p), door: ins.glass ? 'glass' : style(p).door };
   for (let i = 0; i < n; i++) {
-    const x = fa.x0 + i * (dw + gap * 2); const leftHinge = n === 2 ? i === 0 : ins.hinge !== 'right';
-    const kids = []; front(kids, dw, fa.y1 - fa.y0, x, fa.y0, fa.z, st, { left: !leftHinge, glass: ins.glass });
+    const x = fa.x0 + i * (dw + gap * 2); const leftHinge = n === 2 ? i === 0 : n > 2 ? i < n / 2 : ins.hinge !== 'right';
+    const dk = (ins.kinds || [])[i]; const st2 = dk === 'glass' ? { ...st, door: 'glass' } : dk === 'mirror' ? { ...st, door: 'flat', color: 'mirror' } : st;
+    const kids = []; front(kids, dw, fa.y1 - fa.y0, x, fa.y0, fa.z, st2, { left: !leftHinge, glass: ins.glass || dk === 'glass' });
     if (p.handle === 'gola' && z.edge.t) kids.push(B(dw, 0.012, 0.006, x, fa.y1 - 0.012, fa.z + 0.018, 'black'));
     const px = leftHinge ? x : x + dw, pz = fa.z + 0.018;
     shift(kids, -px, 0, -pz);
@@ -130,6 +131,12 @@ function buildFlap(k, p, z, ins, key, os) {
   const kids = []; front(kids, fa.x1 - fa.x0, fa.y1 - fa.y0, fa.x0, fa.y0, fa.z, style(p), { drawer: true });
   const py = fa.y1, pz = fa.z; shift(kids, 0, -py, -pz);
   const g = moveGroup(key + 'f', kids, 'flap', { py, pz }); applyMov(g, os[key + 'f'] || 0); k.push(g);
+}
+// a few hanging clothes so a wardrobe reads as a wardrobe
+const CL = ['navy', 'beige', 'gray', 'white', 'olive', 'fabric', 'cream', 'black'];
+function clothes(k, z, top, bottom) {
+  const w = z.x1 - z.x0; const n = Math.max(2, Math.floor(w / 0.06)); const cz = (z.z0 + z.z1) / 2;
+  for (let i = 0; i < n; i++) { if ((i * 7) % 5 === 0) continue; const len = Math.max(0.3, Math.min(top - bottom, 0.55 + ((i * 37) % 40) / 100)); k.push(B(0.018, len, 0.42, z.x0 + 0.03 + i * (w - 0.06) / n, top - len, cz - 0.21, CL[(i * 3) % CL.length])); }
 }
 export function buildBox(p) {
   const k = []; const f = boxFrame(p); const t = f.t; const c = p.carcass || 'oak'; const H = p.h, W = p.w, D = p.d; const y0 = f.y0;
@@ -145,7 +152,7 @@ export function buildBox(p) {
   const zs = zones(p); const os = p.os || {};
   if (p.fullDoors) { // doors that cover the whole front, over the inner spaces
     const whole = { x0: f.inX0, x1: f.inX1, y0: f.inY0, y1: f.inY1, z0: f.inZ0, z1: f.inZ1 + (p.sliding ? 0 : 0), edge: { l: true, r: true, t: true, b: true } };
-    buildDoors(k, p, whole, { n: p.fullDoors, face: 'overlay', glass: !!p.glassDoors, gap: 0.002 }, 'fd', os);
+    buildDoors(k, p, whole, { n: p.fullDoors, face: 'overlay', glass: !!p.glassDoors, gap: 0.002, kinds: p.doorKinds }, 'fd', os);
   }
   zs.forEach((z, i) => {
     if (i > 0) { // fixed divider
@@ -157,8 +164,12 @@ export function buildBox(p) {
     else if (ins.kind === 'doors') buildDoors(k, p, z, ins, key, os);
     else if (ins.kind === 'flap') buildFlap(k, p, z, ins, key, os);
     else if (ins.kind === 'panel') { const fa = frontArea({ ...p, ftIn: 0.018 }, z, ins.face || 'overlay', ins.gap ?? 0.002); front(k, fa.x1 - fa.x0, fa.y1 - fa.y0, fa.x0, fa.y0, fa.z, { ...style(p), handle: 'none' }, { drawer: true, forceFlat: true }); }
-    else if (ins.kind === 'shelves') { const n = Math.max(1, ins.n || 1); for (let j = 1; j <= n; j++) k.push(B(z.x1 - z.x0 - 0.002, t, z.z1 - z.z0 - 0.02, z.x0 + 0.001, z.y0 + j * (z.y1 - z.y0) / (n + 1) - t / 2, z.z0, c)); }
-    else if (ins.kind === 'rail') { const r = makeSolidObject(paint(cylSolid(0.0125, z.x1 - z.x0, 12, 0, 0, 0), 'metal')); r.rotation.z = -Math.PI / 2; r.position.set(z.x0, z.y1 - 0.06, (z.z0 + z.z1) / 2); r.updateMatrix(); k.push(r); }
+    else if (ins.kind === 'shelves') { const n = Math.max(1, ins.n || 1); for (let j = 1; j <= n; j++) { const sy = z.y0 + j * (z.y1 - z.y0) / (n + 1) - t / 2; k.push(B(z.x1 - z.x0 - 0.002, t, z.z1 - z.z0 - 0.02, z.x0 + 0.001, sy, z.z0, ins.glass ? 'glass' : c)); if (ins.lit) k.push(B(z.x1 - z.x0 - 0.04, 0.006, 0.012, z.x0 + 0.02, sy - 0.006, z.z1 - 0.06, 'led')); } if (ins.lit) k.push(B(z.x1 - z.x0 - 0.04, 0.006, 0.012, z.x0 + 0.02, z.y1 - 0.006, z.z1 - 0.06, 'led')); }
+    else if (ins.kind === 'rail' || ins.kind === 'rail2') {
+      if (ins.kind === 'rail2') { const my = (z.y0 + z.y1) / 2; k.push(B(z.x1 - z.x0 - 0.002, t, z.z1 - z.z0 - 0.02, z.x0 + 0.001, my, z.z0, c)); const r2 = makeSolidObject(paint(cylSolid(0.0125, z.x1 - z.x0, 12, 0, 0, 0), 'metal')); r2.rotation.z = -Math.PI / 2; r2.position.set(z.x0, my - 0.06, (z.z0 + z.z1) / 2); r2.updateMatrix(); k.push(r2); clothes(k, z, my - 0.07, z.y0 + 0.05); clothes(k, z, z.y1 - 0.07, my + 0.1); }
+      else if (ins.clothes !== false) clothes(k, z, z.y1 - 0.07, z.y0 + 0.35);
+      if (ins.lit) k.push(B(z.x1 - z.x0 - 0.04, 0.006, 0.012, z.x0 + 0.02, z.y1 - 0.006, z.z1 - 0.06, 'led'));
+      const r = makeSolidObject(paint(cylSolid(0.0125, z.x1 - z.x0, 12, 0, 0, 0), 'metal')); r.rotation.z = -Math.PI / 2; r.position.set(z.x0, z.y1 - 0.06, (z.z0 + z.z1) / 2); r.updateMatrix(); k.push(r); }
   });
   return k;
 }
@@ -329,7 +340,8 @@ export function boxParts(p) {
     if (i > 0) { if (p.dir === 'h') add('دابەشکەری ستوونی', mm(z.y1 - z.y0), mm(z.z1 - z.z0), 1, cm, T, 'پێشەوە'); else add('ڕەفی جێگیر', mm(z.x1 - z.x0), mm(z.z1 - z.z0), 1, cm, T, 'پێشەوە'); }
     const ins = (p.zones || [])[i]; if (!ins) return; const zw = mm(z.x1 - z.x0), zh = mm(z.y1 - z.y0), zd = mm(z.z1 - z.z0);
     if (ins.kind === 'shelves') { add('ڕەفی جووڵاو', zw - 2, zd - 20, ins.n || 1, cm, T, 'پێشەوە'); hwAdd('بزماری ڕەف', '5 mm', 4 * (ins.n || 1)); }
-    if (ins.kind === 'rail') hwAdd('ڕاگری جل (لوولە)', zw + ' mm', 1);
+    if (ins.kind === 'rail' || ins.kind === 'rail2') { hwAdd('ڕاگری جل (لوولە)', zw + ' mm', ins.kind === 'rail2' ? 2 : 1); if (ins.kind === 'rail2') add('ڕەفی ناوەڕاست', zw - 2, zd - 20, 1, cm, T, 'پێشەوە'); }
+    if (ins.lit) hwAdd('شریتی LED', zw + ' mm', ins.kind === 'shelves' ? (ins.n || 1) + 1 : 1);
     if (ins.kind === 'doors' || ins.kind === 'flap' || ins.kind === 'drawers') {
       const fa = frontArea({ ...p, ftIn: ins.ft || 0.018 }, z, ins.face || 'overlay', ins.gap ?? 0.002);
       const fw = mm(fa.x1 - fa.x0), fh = mm(fa.y1 - fa.y0); const g = mm((ins.gap ?? 0.002) * 2);

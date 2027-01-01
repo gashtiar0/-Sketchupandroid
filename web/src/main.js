@@ -20,6 +20,7 @@ import { TEMPLATES, TEMPLATE_CATS } from './templates.js';
 import { MODULES, DOOR_STYLES, HANDLES, COLORS, TOPS, makeCabinet, generateKitchen, packRuns, restyleAll, appendModule, cutList, cutListCSV, kitchenSheets, clearKitchen, isCab, allCabs } from './kitchen.js';
 import { SC, sculptTool, startShape, solidToSculpt, subdivideObject, setSculptColor } from './sculpt.js';
 import { DYN, isDyn, regen, interact } from './dynamic.js';
+import { showEasyHome, initEasy, easyBack } from './easyui.js';
 import { setJoint, removeJoint, toggleJoint, hasJoint, allJoints } from './joints.js';
 import { getPrices, savePrices, SHEET_SIZES, PRICE_LABELS, estimate, cutDiagramPages, quotePages, quoteCSV, money } from './workshop.js';
 import { BOX_PRESETS, BOX_CATS, DRAWER_TYPES, INSERTS, BRANDS, BOX_HANDLES, newInsert, makeBox, stackPos, isBox, hasMov, zoneAt, allBoxes, zones, toggleMov, boxesCutList, boxesCSV, highlightZone, clearZoneHL, totalH } from './boxes.js';
@@ -160,6 +161,7 @@ function showHome(v) {
     LIC.state === 'active' ? h('button', { class: 'hpro', onclick: () => { showHome(false); openSheet('license'); } }, h('span', {}, PLAN_ICONS[LIC.data.plan]), h('div', {}, h('b', {}, 'PRO — ' + PLAN_NAMES[LIC.data.plan]), h('small', {}, daysLeft(LIC.data) === Infinity ? 'هەمیشەیی ♾' : daysLeft(LIC.data) + ' ڕۆژ ماوە · ' + new Date(LIC.data.exp).toLocaleDateString('en-GB')))) : null,
     h('button', { class: 'newcard', onclick: () => loadTemplate('empty') }, h('span', { html: icon('plus', 30) }), h('div', {}, h('b', {}, 'پڕۆژەی بەتاڵ'), h('small', {}, 'دەست پێبکە لە سفرەوە'))),
     h('button', { class: 'newcard kcard', onclick: () => { showHome(false); if (!V.world.children.some(c => c.userData?.kind)) { DOC.name = 'چێشتخانەی نوێ'; $('#title').textContent = DOC.name; } openSheet('kitchen'); } }, h('span', { html: icon('wardrobe', 30) }), h('div', {}, h('b', {}, 'دیزاینەری چێشتخانە'), h('small', {}, 'چێشتخانەی تەواو + نەخشەی پێوانە بۆ وەرشە + لیستی بڕین'))),
+    h('button', { class: 'newcard kcard ezcardpro', onclick: () => showEasyHome('home') }, h('span', { html: icon('home', 30) }), h('div', {}, h('b', {}, 'دیزاینەری ئاسان'), h('small', {}, 'چێشتخانە، کەنتۆر، ژووری نووستن و منداڵان، دەروازە، دیواری تیڤی — بە چەند دەستلێدانێک'))),
     h('button', { class: 'newcard kcard bcard', onclick: () => { showHome(false); if (!V.world.children.some(c => c.userData?.kind)) { DOC.name = 'کابینەی نوێ'; $('#title').textContent = DOC.name; } openSheet('cabbuild'); } }, h('span', { html: icon('drawer', 30) }), h('div', {}, h('b', {}, 'کابینەساز'), h('small', {}, 'باکس دابنێ ← بۆشایی هەڵبژێرە ← چەکمەجە و دەرگا ← لیستی بڕین و هاردوێر'))),
     h('h3', {}, 'نموونە ئامادەکراوەکان'),
     h('div', { class: 'ctabs dark' }, TEMPLATE_CATS.map(([k, n, ic]) => h('button', { class: k === (UI.tplCat || 'kitchen') ? 'on' : '', onclick: () => { UI.tplCat = k; showHome(true); } }, h('span', { html: icon(ic, 18) }), n))),
@@ -1023,6 +1025,7 @@ window.addEventListener('keydown', e => {
 // Android back button
 window.skBack = () => {
   if ($('#lock').classList.contains('show')) return false;
+  { const r = easyBack(); if (r != null) return r; }
   if ($('#modal').classList.contains('show')) { $('#modal').classList.remove('show'); return true; }
   if (sheetOpen) { openSheet(null); return true; }
   if ($('#viewsMenu').classList.contains('show')) { $('#viewsMenu').classList.remove('show'); return true; }
@@ -1156,6 +1159,8 @@ try {
 $('#title').textContent = DOC.name;
 applyStyle(); applyTags(); rebuildAnnotations(); refreshSelectionBar(); UI.refresh();
 buildDrawer(); renderPalette(); showHome(true);
+initEasy({ hideHome: () => { showHome(false); openSheet(null); closeRadial(); }, h, icon, setTool, commit: () => commit(), setSelection, openUrl, UI, toast: t => UI.toast(t), goPro: sheet => { document.getElementById('ez')?.classList.remove('show'); showHome(!V.world.children.some(c => c.userData?.kind)); if (sheet) openSheet(sheet); } });
+showEasyHome('home');
 V.renderer.domElement.addEventListener('pointerdown', () => closeRadial());
 licenseGate();
 if (localStorage.getItem('sk_pen') != null) { UI.penAsked = true; UI.penMode = localStorage.getItem('sk_pen') === '1'; applyPenMode(); }

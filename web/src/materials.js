@@ -18,6 +18,15 @@ export const MATERIALS = [
   { id: 'metal', name: 'کانزا', color: '#c9ccd1', metal: 0.35, rough: 0.35 },
   { id: 'gold', name: 'زێڕ', color: '#d9ad45', metal: 0.45, rough: 0.3 },
   { id: 'black', name: 'ڕەش', color: '#222222' },
+  { id: 'gwhite', name: 'سپی بریقەدار', color: '#f7f7f5', rough: 0.12, metal: 0.05 },
+  { id: 'gcream', name: 'کرێمی بریقەدار', color: '#efe4cc', rough: 0.12, metal: 0.05 },
+  { id: 'gbeige', name: 'بێژی بریقەدار', color: '#d9c6a8', rough: 0.12, metal: 0.05 },
+  { id: 'ggray', name: 'خۆڵەمێشی بریقەدار', color: '#9096a0', rough: 0.12, metal: 0.05 },
+  { id: 'gblack', name: 'ڕەشی بریقەدار', color: '#1d1d1f', rough: 0.1, metal: 0.1 },
+  { id: 'mirror', name: 'ئاوێنە', color: '#cfdde6', rough: 0.12, metal: 0.45 },
+  { id: 'led', name: 'ڕووناکی LED', color: '#fff3d6', emit: 1.6 },
+  { id: 'taupe', name: 'قاوەیی کاڵ', color: '#b9ab98' },
+  { id: 'sage', name: 'سەوزی کاڵ', color: '#a7b59e' },
   { id: 'red', name: 'سوور', color: '#c0392b' },
   { id: 'orange', name: 'پرتەقاڵی', color: '#e67e22' },
   { id: 'yellow', name: 'زەرد', color: '#f1c40f' },
@@ -128,6 +137,7 @@ export function getMaterial(id) {
     polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
   });
   if (d.opacity < 1) m.depthWrite = false;
+  if (d.emit) { m.emissive.set(d.color); m.emissiveIntensity = d.emit; }
   if (d.img) {
     const t = new THREE.TextureLoader().load(d.img, () => { m.needsUpdate = true; window.SKAPP && (window.SKAPP.V.dirty = true); });
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; m.color.set(0xffffff);
