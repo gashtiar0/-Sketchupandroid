@@ -1,7 +1,7 @@
 @font-face{font-family:"KurdishUI";src:url(fonts/noto-sans-arabic-arabic-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"KurdishUI";src:url(fonts/noto-sans-arabic-arabic-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"KurdishUI";src:url(fonts/noto-sans-arabic-arabic-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
-:root{--bg:#16212e;--bg2:#1f2d3d;--bg3:#2a3b4f;--acc:#ff8a00;--acc2:#1e88ff;--txt:#e9f0f7;--sub:#9fb0c2;--card:#fff;--muted:#6b7785;--line:#e3e8ee;--soft:#f4f7fa;--r:14px}
+:root{--bg:#15171a;--bg2:#202328;--bg3:#2c3036;--acc:#c9a24a;--acc2:#b8903a;--txt:#e9f0f7;--sub:#9fb0c2;--card:#fff;--muted:#6b7785;--line:#e3e8ee;--soft:#f4f7fa;--r:14px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;font-family:"KurdishUI","Noto Sans Arabic",Tahoma,sans-serif;background:var(--bg);color:#1c2833;touch-action:none;user-select:none;-webkit-user-select:none}
 button{font-family:inherit;cursor:pointer;color:inherit}
@@ -447,3 +447,15 @@ body.ezmode #ezOver{display:block}
 .ezmenu span{color:var(--ez-gold)}
 .ezcardpro{background:linear-gradient(135deg,#15171a,#3a3326)!important;color:#fff}
 .ezcardpro small{color:#e3c27a!important}
+
+.eztools{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.eztools button{border:0;background:#fff;border-radius:18px;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 2px 8px #0000000b;color:var(--ez-ink)}
+.eztools span{width:46px;height:46px;border-radius:14px;background:var(--ez-ink);color:var(--ez-gold2);display:flex;align-items:center;justify-content:center}
+.eztools b{font-size:12px;text-align:center;line-height:1.35}
+.ezcont{width:100%;display:flex;align-items:center;gap:12px;border:0;background:var(--ez-ink);color:#fff;border-radius:18px;padding:14px 16px;margin:14px 0 4px;text-align:right}
+.ezcont span{width:38px;height:38px;border-radius:12px;background:var(--ez-gold);color:var(--ez-ink);display:flex;align-items:center;justify-content:center;transform:scaleX(-1)}
+.ezcont div{display:flex;flex-direction:column}.ezcont small{color:var(--ez-gold2)}
+.ezpro.gold{background:var(--ez-ink);color:var(--ez-gold2);border-color:var(--ez-ink);font-family:sans-serif}
+.ezph.sm{width:44px!important;height:44px!important;border-radius:12px!important;color:var(--ez-gold)!important}
+.ezready.tpl{margin-bottom:10px}
+#splash{background:#f5f3ef!important;color:#15171a!important}#splash .logo{color:#15171a!important}

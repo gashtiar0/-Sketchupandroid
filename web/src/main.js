@@ -152,7 +152,10 @@ async function doReport() { const r = buildReport(); const n = await saveFile((D
 
 // ---------- home (start screen + templates) ----------
 function showHome(v) {
-  const H = $('#home'); H.classList.toggle('show', v); if (!v) return;
+  const H = $('#home'); H.classList.remove('show');
+  if (!v) { document.getElementById('ez')?.classList.remove('show'); return; }
+  showEasyHome('home'); return;
+  // (the old professional home screen is replaced by the easy home)
   H.innerHTML = '';
   const saves = getSaves().slice(0, 8);
   H.append(h('div', { class: 'hwrap' },
@@ -1159,7 +1162,15 @@ try {
 $('#title').textContent = DOC.name;
 applyStyle(); applyTags(); rebuildAnnotations(); refreshSelectionBar(); UI.refresh();
 buildDrawer(); renderPalette(); showHome(true);
-initEasy({ hideHome: () => { showHome(false); openSheet(null); closeRadial(); }, h, icon, setTool, commit: () => commit(), setSelection, openUrl, UI, toast: t => UI.toast(t), goPro: sheet => { document.getElementById('ez')?.classList.remove('show'); showHome(!V.world.children.some(c => c.userData?.kind)); if (sheet) openSheet(sheet); } });
+initEasy({ hideHome: () => { showHome(false); openSheet(null); closeRadial(); }, h, icon, setTool, commit: () => commit(), setSelection, openUrl, UI, toast: t => UI.toast(t),
+  goPro: sheet => { document.getElementById('ez')?.classList.remove('show'); if (sheet) openSheet(sheet); },
+  openTool: k => { document.getElementById('ez')?.classList.remove('show'); if (!V.world.children.some(c => c.userData?.kind)) { DOC.name = 'پڕۆژەی نوێ'; $('#title').textContent = DOC.name; } setTool('select'); openSheet(k); },
+  newFree: () => loadTemplate('empty'), loadTemplate, TEMPLATES, TEMPLATE_CATS,
+  hasWork: () => V.world.children.some(c => c.userData?.kind), workName: () => DOC.name,
+  saves: () => getSaves(), openSave: key => { document.getElementById('ez')?.classList.remove('show'); openNamed(key); },
+  importFile: async () => { const f = await pickFile('.skj,.json,.obj,.glb,.gltf,.stl,.dxf'); if (f) { document.getElementById('ez')?.classList.remove('show'); doImport(f); } },
+  lic: () => ({ state: LIC.state, plan: LIC.data ? PLAN_NAMES[LIC.data.plan] : '', days: LIC.data ? daysLeft(LIC.data) : 0 }),
+});
 showEasyHome('home');
 V.renderer.domElement.addEventListener('pointerdown', () => closeRadial());
 licenseGate();

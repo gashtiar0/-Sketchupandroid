@@ -32,6 +32,21 @@ const CAT_ICON = { kitchen: 'M3 10h18v10H3zM3 14h18M7 6h10M12 10v10', wardrobe: 
 const COLORS = ['white', 'cream', 'beige', 'taupe', 'sage', 'gray', 'navy', 'olive', 'oak', 'walnut', 'black', 'gwhite', 'gcream', 'ggray', 'gblack', 'pink', 'blue'];
 const BODY = ['white', 'cream', 'gray', 'oak', 'walnut', 'black'];
 const TOPS = ['marble', 'granite', 'white', 'concrete', 'oak'];
+const TOOLS = [
+  ['free', 'دیزاینی ئازاد', 'M12 2l9 5v10l-9 5-9-5V7zM12 22V12M3 7l9 5 9-5', () => { document.getElementById('ez').classList.remove('show'); X.newFree(); }],
+  ['cabbuild', 'کابینەساز', 'M4 4h16v16H4zM4 10h16M4 15h16M10 7h4M10 12.5h4M10 17.5h4'],
+  ['kitchen', 'چێشتخانەی ورد', 'M3 10h18v10H3zM3 14h18M7 6h10'],
+  ['images', 'وێنە ← مۆدێل و نەخشە', 'M3 5h18v14H3zM8 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM21 16l-5-5-9 8'],
+  ['decor', 'دیکۆر لەسەر وێنە', 'M4 4h16v12H4zM8 20h8M7 12l3-3 3 3 2-2 3 3'],
+  ['library', 'کتێبخانەی مۆدێل', 'M4 3h4v18H4zM10 3h4v18h-4zM16 5l4 1-3 15-4-1z'],
+  ['online', 'گەڕان لە ئینتەرنێت', 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5'],
+  ['workshop', 'وەرشە: بڕین و نرخ', 'M6 3l12 18M18 3L6 21M4 8h4M16 16h4'],
+  ['render', 'ڕێندەری واقیعی', 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
+  ['packages', 'پاکێجی کڕیار', 'M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10'],
+  ['print', 'چاپی 3D', 'M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z'],
+  ['sculpt', 'پەیکەرتاشی', 'M12 3c4 0 6 3 6 6 0 4-3 5-3 8H9c0-3-3-4-3-8 0-3 2-6 6-6zM9 21h6'],
+  ['file', 'کردنەوەی فایل', 'M4 4h6l2 2h8v14H4z', () => X.importFile()],
+];
 const ST = { screen: 'home', filter: 'all', tab: 'ready', hist: [], inside: false, walk: null, night: null, pill: null, price: null, id: null };
 
 // ---------- small widgets ----------
@@ -69,26 +84,36 @@ function saveCurrent(silent) {
 // ---------- screens ----------
 function root() { let r = $('#ez'); if (!r) { r = h('div', { id: 'ez' }); document.body.append(r); } return r; }
 export function showEasyHome(screen = 'home') {
+  if (!X) return;
   leaveDesigner(true); ST.screen = screen; const r = root(); r.innerHTML = ''; r.classList.add('show');
-  const head = h('div', { class: 'ezhead' }, h('div', { class: 'ezlogo' }, h('b', {}, 'Skechup'), h('small', {}, 'دیزاینەری ئاسان')), h('button', { class: 'ezpro', onclick: () => { r.classList.remove('show'); X.goPro(); } }, 'بەرنامەی پیشەیی ›'));
+  const L = X.lic ? X.lic() : { state: 'off' };
+  const head = h('div', { class: 'ezhead' }, h('div', { class: 'ezlogo' }, h('b', {}, 'Skechup'), h('small', {}, 'دیزاین بە کوردی')),
+    L.state !== 'off' ? h('button', { class: 'ezpro gold', onclick: () => X.openTool('license') }, L.state === 'active' ? 'PRO · ' + L.plan + (L.days === Infinity ? ' ♾' : ' · ' + L.days + 'ڕ') : 'PRO ✕') : null);
   const body = h('div', { class: 'ezbody' });
   if (screen === 'home') {
     body.append(h('h2', {}, 'چی دیزاین دەکەیت؟'), h('p', { class: 'ezsub' }, 'بەشێک هەڵبژێرە، پێوانەکان بنووسە، و ڕەنگ و شێواز دیاری بکە. هەموو پارچەکان و تێچووەکەشی بۆت دەردەکەوێت.'),
       h('div', { class: 'ezgrid' }, CATS.map(c => h('button', { class: 'ezcat', onclick: () => openDesigner(c.id) }, h('img', { src: 'thumbs/ez/' + c.id + '.jpg', onerror: e => e.target.replaceWith(h('span', { class: 'ezph', html: SV(CAT_ICON[c.id], 48, 1.2) })) }), h('div', { class: 'ezcn' }, h('b', {}, c.name), h('span', { class: 'ezgo', html: SV('M17 7L7 17M7 9v8h8', 18, 2) }))))));
+    if (X.hasWork() && !EZ.cat) body.append(h('button', { class: 'ezcont', onclick: () => X.goPro() }, h('span', { html: SV('M5 12h14M13 6l6 6-6 6', 20, 2.2) }), h('div', {}, h('b', {}, 'بەردەوامبوون لە پڕۆژەکەت'), h('small', {}, X.workName()))));
+    body.append(h('h3', {}, 'ئامرازەکان'), h('div', { class: 'eztools' }, TOOLS.map(([k, n, ic, fn]) => h('button', { onclick: fn || (() => X.openTool(k)) }, h('span', { html: SV(ic, 24, 1.7) }), h('b', {}, n)))));
+    const tc = ST.tplCat || X.TEMPLATE_CATS[0][0];
+    body.append(h('h3', {}, 'نموونە ئامادەکان'), chips(X.TEMPLATE_CATS.map(([k, n]) => [k, n]), tc, id => { ST.tplCat = id; showEasyHome('home'); setTimeout(() => document.querySelector('.ezready.tpl')?.scrollIntoView({ block: 'nearest' }), 30); }),
+      h('div', { class: 'ezready tpl' }, X.TEMPLATES.filter(t => t.cat === tc).map(t => h('button', { class: 'ezrcard', onclick: () => { r.classList.remove('show'); X.loadTemplate(t.id); } }, h('img', { src: 'thumbs/' + t.id + '.jpg', onerror: e => e.target.replaceWith(h('span', { class: 'ezph', html: SV(TAB.ready[1], 30, 1.2) })) }), h('b', {}, t.name)))));
     const recent = loadDesigns().slice(0, 3);
     if (recent.length) body.append(h('h3', {}, 'دوایین دیزاینەکانت'), designList(recent));
   } else if (screen === 'designs') {
     body.append(h('h2', {}, 'دیزاینەکانم'));
-    const F = [['all', 'هەموو'], ['kitchen', 'چێشتخانە'], ['wardrobe', 'کەنتۆر'], ['rooms', 'ژوور و کەلوپەل']];
+    const F = [['all', 'هەموو'], ['kitchen', 'چێشتخانە'], ['wardrobe', 'کەنتۆر'], ['rooms', 'ژوور و کەلوپەل'], ['free', 'ئازاد']];
     body.append(chips(F, ST.filter, id => { ST.filter = id; showEasyHome('designs'); }));
-    const l = loadDesigns().filter(d => ST.filter === 'all' || d.cat === ST.filter || (ST.filter === 'rooms' && !['kitchen', 'wardrobe'].includes(d.cat)));
-    body.append(l.length ? designList(l) : h('div', { class: 'ezempty' }, h('span', { html: SV(TAB.ready[1], 44, 1.2) }), h('b', {}, 'هێشتا هیچ دیزاینێکت نییە'), h('button', { class: 'ezbtn', onclick: () => showEasyHome('home') }, 'دیزاینێکی نوێ دەست پێبکە')));
+    const l = ST.filter === 'free' ? [] : loadDesigns().filter(d => ST.filter === 'all' || d.cat === ST.filter || (ST.filter === 'rooms' && !['kitchen', 'wardrobe'].includes(d.cat)));
+    const sv = ST.filter === 'all' || ST.filter === 'free' ? X.saves() : [];
+    if (sv.length) { if (l.length) body.append(designList(l)); body.append(h('h3', {}, 'پڕۆژە ئازادەکان'), h('div', { class: 'ezlist' }, sv.map(x => h('div', { class: 'ezrow' }, h('button', { class: 'ezrowmain', onclick: () => X.openSave(x.key) }, h('span', { class: 'ezph', html: SV('M12 2l9 5v10l-9 5-9-5V7zM12 22V12M3 7l9 5 9-5', 28, 1.3) }), h('div', {}, h('b', {}, x.name), h('small', {}, new Date(x.t).toLocaleDateString('en-GB')))))))); }
+    else body.append(l.length ? designList(l) : h('div', { class: 'ezempty' }, h('span', { html: SV(TAB.ready[1], 44, 1.2) }), h('b', {}, 'هێشتا هیچ دیزاینێکت نییە'), h('button', { class: 'ezbtn', onclick: () => showEasyHome('home') }, 'دیزاینێکی نوێ دەست پێبکە')));
   } else {
     body.append(h('h2', {}, 'پەیوەندی'), h('div', { class: 'ezcontact' },
       h('a', { href: '#', onclick: e => { e.preventDefault(); X.openUrl('https://t.me/professorkurdish'); } }, h('span', { html: SV('M21 4L3 11l6 2 2 6 3-4 5 4z') }), h('div', {}, h('b', {}, 'کەناڵی تێلێگرام'), h('small', { dir: 'ltr' }, '@professorkurdish'))),
       h('div', {}, h('span', { html: SV('M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z') }), h('div', {}, h('b', {}, 'شوێن'), h('small', {}, 'هەولێر، هەرێمی کوردستان'))),
       h('div', {}, h('span', { html: SV('M12 3l2.5 5 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z') }), h('div', {}, h('b', {}, 'Skechup'), h('small', {}, 'گەشتیار یوسف و تیمی پرۆفیسۆر')))),
-      h('button', { class: 'ezbtn', onclick: () => { r.classList.remove('show'); X.goPro(); } }, 'کردنەوەی بەرنامەی پیشەیی (هەموو ئامرازەکان)'));
+      h('h3', {}, 'ڕێکخستن و یارمەتی'), h('div', { class: 'ezlist' }, [['license', 'پلانی من (PRO)', 'M12 3l2.5 5 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z'], ['settings', 'ڕێکخستن', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .3-1.5-1.5L17 4l-3-1-1 2h-2l-1-2-3 1 .5 2.8L6 8.3 4 8l-1 3 2 1v0l-2 1 1 3 2-.3 1.5 1.5L7 20l3 1 1-2h2l1 2 3-1-.5-2.8 1.5-1.5 2 .3 1-3z'], ['about', 'ڕێنمایی بەکارهێنان', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8h.01M11 12h1v5h1']].map(([k, n, ic]) => h('div', { class: 'ezrow' }, h('button', { class: 'ezrowmain', onclick: () => X.openTool(k) }, h('span', { class: 'ezph sm', html: SV(ic, 22, 1.6) }), h('div', {}, h('b', {}, n)))))));
   }
   const nav = h('nav', { class: 'eznav' }, [['home', 'سەرەکی', 'M3 11l9-8 9 8M5 10v10h14V10'], ['designs', 'دیزاینەکانم', 'M6 3h12v18l-6-4-6 4z'], ['contact', 'پەیوەندی', 'M4 4h16v12H8l-4 4z']].map(([id, n, p]) => h('button', { class: screen === id ? 'on' : '', onclick: () => showEasyHome(id) }, h('span', { html: SV(p, 20) }), n)));
   r.append(head, body, nav);
@@ -313,7 +338,7 @@ function shareMenu() {
     it('وێنەی ئێستا (PNG)', 'M3 5h18v14H3zM8 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM21 16l-5-5-9 8', async () => { V.renderer.render(V.scene, V.camera); const b = await new Promise(r => V.renderer.domElement.toBlob(r, 'image/png')); const n = await saveFile((DOC.name || 'design') + '.png', b, 'image/png'); X.toast('پاشەکەوت کرا: ' + n); }),
     it('ڕێندەری واقیعی', 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z', doRender),
     it('ڤیدیۆی سووڕانەوە', 'M3 6h12v12H3zM15 10l6-3v10l-6-3', doVideo),
-    it('کردنەوە لە بەرنامەی پیشەیی (دەستکاری ورد)', 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3', () => { saveCurrent(true); leaveDesigner(true); X.goPro(); }));
+    it('دەستکاری ورد بە ئامرازەکان', 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3', () => { saveCurrent(true); leaveDesigner(true); X.goPro(); }));
 }
 
 export function initEasy(ctx) {
